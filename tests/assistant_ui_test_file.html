@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assistant mailing</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface2: #f9fafb;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --error: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; height: 100vh; display: flex; flex-direction: column; }
+    .top-bar {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-shrink: 0;
+    }
+    .top-bar h1 { font-size: 1.1rem; font-weight: 600; margin: 0; }
+    .top-bar .api-wrap { display: flex; align-items: center; gap: 0.5rem; }
+    .top-bar .api-wrap label { color: var(--muted); font-size: 0.8rem; }
+    .top-bar input[type="text"] {
+      padding: 0.4rem 0.6rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.85rem;
+      width: 200px;
+    }
+    .top-bar .user-id-wrap { display: flex; align-items: center; gap: 0.5rem; }
+    .top-bar .user-id-wrap label { color: var(--muted); font-size: 0.8rem; }
+    .top-bar .user-id-wrap input { width: 140px; }
+    .search-bar { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; }
+    .search-bar input {
+      width: 260px;
+      padding: 0.5rem 0.75rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .search-bar button { padding: 0.5rem 1rem; background: var(--accent); border: none; color: #fff; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
+    .search-bar button:hover { background: var(--accent-hover); }
+    .layout { display: flex; flex: 1; min-height: 0; }
+    .sidebar {
+      width: 280px;
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .sidebar-section-title {
+      padding: 8px 12px 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sidebar-section-title--indexed {
+      border-top: 1px solid var(--border);
+    }
+    /* Liste emails dans la sidebar */
+    .sidebar .email-list {
+      flex: 0 0 auto;
+      max-height: 90%;
+      overflow-y: auto;
+      border-bottom: none;
+    }
+    .conv-list { flex: 1; overflow-y: auto; padding: 0.25rem 0; }
+    .conv-item {
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conv-item:hover { background: var(--surface2); color: var(--text); }
+    .conv-item .meta { font-size: 0.72rem; opacity: 0.8; margin-top: 0.15rem; }
+    /* Center – contenu du mail uniquement */
+    .center { flex: 1; display: flex; flex-direction: column; background: var(--surface); min-width: 0; }
+    .email-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      min-height: 52px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--surface2);
+    }
+    .email-item:hover { background: var(--surface2); }
+    .email-item.selected { background: rgba(59, 130, 246, 0.15); border-left: 3px solid var(--accent); }
+    .email-item .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--surface2);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .email-item .avatar.me { background: var(--accent); color: #fff; }
+    .email-item .content { flex: 1; min-width: 0; }
+    .email-item .row1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+    .email-item .from { font-weight: 500; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .email-item .date { font-size: 0.75rem; color: var(--muted); flex-shrink: 0; }
+    .email-item .subject { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .email-item .snippet { font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .email-open { flex: 1; overflow: auto; padding: 0; display: flex; flex-direction: column; }
+    .thread-header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .thread-subject { font-size: 1.1rem; font-weight: 600; margin-bottom: 8px; }
+    .thread-meta { font-size: 0.85rem; color: var(--muted); }
+    .thread-actions { padding: 10px 20px; border-bottom: 1px solid var(--border); }
+    .thread-actions button { margin: 0 8px 0 0; }
+    .btn-reply {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 20px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+      box-shadow: 0 1px 4px rgba(59,130,246,0.18);
+    }
+    .btn-reply:hover { background: var(--accent-hover); box-shadow: 0 3px 10px rgba(59,130,246,0.28); transform: translateY(-1px); }
+    .btn-reply:active { transform: translateY(0); box-shadow: none; }
+    .btn-reply svg { flex-shrink: 0; }
+    .thread-reply-footer {
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      justify-content: flex-end;
+    }
+    .messages { padding: 12px 20px 20px; }
+    .message { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; overflow: hidden; background: var(--surface2); }
+    .message-header { padding: 10px 14px; background: var(--surface); font-size: 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .message-header .from { font-weight: 600; }
+    .message-header .date { color: var(--muted); margin-left: auto; }
+    .message-body { padding: 14px; white-space: pre-wrap; line-height: 1.5; font-size: 0.9rem; }
+    .message-attachments { padding: 8px 14px 12px; display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); background: var(--surface); }
+    .attachment-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+    .attachment-chip a:hover { text-decoration: underline !important; }
+    .attachment-size { color: var(--muted); font-size: 0.72rem; }
+    .attachment-image-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+    .attachment-image-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .attachment-image-thumb {
+      max-width: 320px;
+      max-height: 120px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      object-fit: contain;
+      background: var(--surface2);
+      display: block;
+    }
+    /* Right panel – recherche + formulaire */
+    .right-panel {
+      width: 320px;
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .right-panel h2 { font-size: 0.95rem; margin: 0 0 8px 0; }
+    .right-panel-hint { font-size: 0.75rem; color: var(--muted); margin: 0 0 8px 0; }
+    .right-panel label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .right-panel input[type="file"] { font-size: 0.8rem; color: var(--text); }
+    .right-panel input, .right-panel textarea {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .right-panel textarea { min-height: 80px; max-height: 300px; resize: vertical; overflow-y: auto; }
+    .right-panel button { padding: 8px 14px; background: var(--accent); border: none; color: #fff; border-radius: 6px; font-size: 0.85rem; cursor: pointer; margin-top: 6px; }
+    .right-panel button:hover { background: var(--accent-hover); }
+    .out, .search-results {
+      margin-top: 6px;
+      padding: 8px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.75rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    .search-results { max-height: 220px; }
+    .search-result-item { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.75rem; }
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item .content { color: var(--text); margin-bottom: 4px; }
+    .search-result-item .meta { color: var(--muted); font-size: 0.7rem; }
+    .empty { color: var(--muted); }
+    .error { border-color: var(--error); color: #b91c1c; }
+    /* Contacts de la conversation (aligné develop/ai_assistant_ui) */
+    .contacts-block { margin-top: 1rem; }
+    .contacts-block h2 { font-size: 0.95rem; margin: 0 0 8px 0; }
+    .contact-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+    .contact-card .contact-name { font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    .contact-card .contact-row { padding: 2px 0; color: var(--muted); }
+    .contact-card .contact-row span:first-child { color: var(--text); margin-right: 6px; }
+    .contacts-list.empty-contacts { color: var(--muted); font-size: 0.8rem; }
+    .correction-hint {
+      font-size: 0.75rem;
+      color: rgba(107, 114, 128, 0.7);
+      margin: 6px 0 8px 0;
+      line-height: 1.3;
+    }
+    /* Modal détail contact + autocomplétion */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      width: 90%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box h2 { font-size: 1rem; margin: 0 0 16px 0; }
+    .modal-box .form-row { margin-bottom: 12px; }
+    .modal-box label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .modal-box input {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .modal-box .autocomplete-wrap { position: relative; }
+    .modal-box .autocomplete-list {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      margin-top: 2px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .modal-box .autocomplete-item {
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-box .autocomplete-item:last-child { border-bottom: none; }
+    .modal-box .autocomplete-item:hover { background: var(--accent); color: #fff; }
+    .modal-box .modal-actions { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; }
+    .modal-box .modal-actions button { margin: 0; }
+    .modal-box .modal-actions button.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .modal-box .modal-actions button.secondary:hover { background: var(--border); }
+    .modal-box button.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .modal-box button.secondary:hover { background: var(--border); }
+
+    /* Modal Nouveau Message – layout 2 colonnes */
+    .modal-new-message {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 96%;
+      max-width: 1100px;
+      height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    .modal-new-message-header {
+      background: #1d4ed8;
+      color: #fff;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .modal-new-message-header h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 0;
+      color: #fff;
+    }
+    .modal-new-message-window-controls {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .modal-new-message-window-controls button {
+      width: 32px;
+      height: 26px;
+      background: transparent;
+      border: none;
+      color: rgba(255,255,255,0.9);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 2px;
+    }
+    .modal-new-message-window-controls button:hover {
+      background: rgba(255,255,255,0.15);
+    }
+    /* Corps du modal : 2 colonnes */
+    .modal-new-message-body {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* Colonne gauche : éditeur + versions */
+    .modal-new-message-left {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+      border-right: 1px solid var(--border);
+    }
+    .modal-new-message-fields {
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .modal-new-message-field {
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      min-height: 40px;
+    }
+    .modal-new-message-field:last-child { border-bottom: none; }
+    .modal-new-message-field label {
+      width: 60px;
+      flex-shrink: 0;
+      padding: 0 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .modal-new-message-field .field-input {
+      flex: 1;
+      padding: 6px 8px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .modal-new-message-field .field-input::placeholder { color: var(--muted); }
+    .modal-new-message-field .cc-bci-wrap {
+      display: flex;
+      align-items: center;
+      margin-left: auto;
+      padding-right: 10px;
+    }
+    .modal-new-message-cc-toggle {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .modal-new-message-cc-toggle:hover { text-decoration: underline; }
+    .modal-new-message-editor-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .modal-new-message-editor {
+      flex: 1;
+      padding: 12px 14px;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      overflow-y: auto;
+      outline: none;
+      border: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-new-message-editor:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+    }
+    .modal-new-message-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .modal-new-message-toolbar select {
+      padding: 4px 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-size: 0.8rem;
+      margin-right: 4px;
+    }
+    .modal-new-message-toolbar button.toolbar-btn {
+      width: 32px;
+      height: 28px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-new-message-toolbar button.toolbar-btn:hover { background: var(--surface2); }
+    .modal-new-message-toolbar button.toolbar-btn.active { background: var(--accent); color: #fff; }
+    .modal-new-message-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .modal-new-message-footer-left { display: flex; gap: 8px; }
+    .modal-new-message-footer-left button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px;
+    }
+    .modal-new-message-footer-left button:hover { color: var(--text); }
+    /* Versions en bas de la colonne gauche */
+    .modal-new-message-versions {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 12px 14px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .modal-new-message-versions h3 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 0 0 6px 0;
+      color: var(--text);
+    }
+    .modal-new-message-versions p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin: 0 0 6px 0;
+    }
+    /* Colonne droite : sidebar outils IA */
+    .modal-new-message-right {
+      width: 300px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: var(--surface2);
+    }
+    .modal-tool-section {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-tool-section:last-child { border-bottom: none; }
+    .modal-tool-section h3 {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 8px 0;
+    }
+    .modal-tool-section .correction-hint {
+      font-size: 0.75rem;
+      color: rgba(107, 114, 128, 0.7);
+      margin: 0 0 8px 0;
+      line-height: 1.3;
+    }
+    .modal-tool-section label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .modal-tool-section select,
+    .modal-tool-section textarea,
+    .modal-tool-section input[type="text"] {
+      width: 100%;
+      padding: 7px 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.82rem;
+    }
+    .modal-tool-section textarea { min-height: 60px; resize: vertical; }
+    .modal-tool-section button {
+      padding: 7px 12px;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .modal-tool-section button:hover { background: var(--accent-hover); }
+    .modal-tool-section button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .modal-tool-section button.secondary:hover { background: var(--border); }
+    .modal-tool-section pre.out {
+      margin-top: 6px;
+      padding: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .modal-tool-section .form-row { margin-bottom: 8px; }
+    .mail-suggestions-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .mail-suggestion-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+    .mail-suggestion-item .version-title {
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+    }
+    .mail-suggestion-item .version-text {
+      white-space: pre-wrap;
+      line-height: 1.4;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .mail-suggestion-item button {
+      padding: 6px 12px;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .mail-suggestion-item button:hover { background: var(--accent-hover); }
+    .mail-suggestions-pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 8px 0;
+      flex-wrap: wrap;
+    }
+    .mail-suggestions-pagination button {
+      padding: 6px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .mail-suggestions-pagination button:hover:not(:disabled) {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .mail-suggestions-pagination button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .mail-suggestions-pagination .page-info {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .mail-suggestions-pagination .page-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .mail-suggestions-pagination .page-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+    .mail-suggestions-pagination .page-dot.active {
+      background: var(--accent);
+    }
+    .mail-suggestions-pagination .page-dot:hover {
+      background: var(--muted);
+    }
+    .mail-versions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .mail-version-entry {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .mail-version-entry .version-source {
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .mail-version-entry .version-date {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .mail-version-entry .version-body-preview {
+      white-space: pre-wrap;
+      line-height: 1.35;
+      max-height: 80px;
+      overflow-y: auto;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <h1>Assistant mailing</h1>
+    <div class="api-wrap">
+      <label>API</label>
+      <input type="text" id="baseUrl" value="http://localhost:8085" placeholder="http://localhost:8085" />
+    </div>
+    <div class="user-id-wrap">
+      <label>User ID</label>
+      <input type="text" id="userId" value="a1b2c3d4-20260312015-7890-abcd-ef1234567890" placeholder="X-User-Id (ex: UUID)" title="Envoyé en header pour index, search et pièces jointes." />
+    </div>
+    <div class="search-bar">
+      <input type="text" id="globalSearch" placeholder="Rechercher dans l'index..." />
+      <button type="button" onclick="doSearch()">Rechercher</button>
+      <button type="button" onclick="openMailModal()">Composer un mail</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-section-title">Boîte de réception</div>
+      <div class="email-list" id="emailList"></div>
+      <!-- <div class="sidebar-section-title sidebar-section-title--indexed">Conversations indexées</div> -->
+      <!-- <div class="conv-list" id="convList">
+        <div class="conv-item empty">Conversations indexées apparaissent ici.</div>
+      </div> -->
+    </aside>
+
+    <main class="center">
+      <div class="email-open">
+        <div class="thread-header" id="threadHeader">
+          <div class="thread-subject" id="openSubject">—</div>
+          <div class="thread-meta" id="openMeta">—</div>
+        </div>
+        <div class="thread-actions">
+          <button type="button" class="btn-reply" onclick="openMailModalForReply()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+            Répondre
+          </button>
+          <!-- <button type="button" onclick="triggerAttachPJ()" title="Attacher et indexer une PJ liée à cette conversation" style="background:var(--surface2); color:var(--text); border:1px solid var(--border);">📎 Attacher une PJ</button> -->
+          <input type="file" id="quickAttachFile" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp,.txt,.csv" style="display:none;" onchange="processQuickAttach()" />
+        </div>
+        <div id="convAttachmentsBar" style="display:none; padding:6px 20px; border-bottom:1px solid var(--border); background:var(--surface2); font-size:0.78rem; color:var(--muted); flex-wrap:wrap; gap:6px; align-items:center;">
+          <span style="font-weight:600; color:var(--text); margin-right:4px;">PJ indexées :</span>
+          <span id="convAttachmentsTags"></span>
+        </div>
+        <div class="messages" id="threadMessages"></div>
+        <div class="thread-reply-footer">
+          <button type="button" class="btn-reply" onclick="openMailModalForReply()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+            Répondre
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <aside class="right-panel">
+      
+      <div class="contacts-block" id="signatureBlock">
+        <h2>Image de signature</h2>
+        <p class="right-panel-hint">Chargez une image de signature pour inclure ses contacts lors de l'extraction.</p>
+        <input type="file" id="signatureFile" accept=".png,.jpg,.jpeg,.bmp,.tiff" style="margin-top:6px;" />
+        <div id="signaturePreview" style="margin-top:6px;"></div>
+      </div>
+     
+      <div class="contacts-block">
+        <h2>Contacts de la conversation</h2>
+        <p class="right-panel-hint">Tous les contacts extraits du fil de la conversation ouverte.</p>
+        <button type="button" onclick="extractContacts()">Extraire et enregistrer les contacts</button>
+        <div id="contactsList" class="contacts-list empty-contacts">Cliquez sur « Extraire les contacts » pour lancer l’extraction.</div>
+      </div>
+      <div class="contacts-block">
+        <h2>Tous mes contacts (liste API)</h2>
+        <p class="right-panel-hint">Liste retournée par GET /api/contacts (User ID requis).</p>
+        <button type="button" onclick="loadAllContacts()">Charger la liste</button>
+        <button type="button" onclick="openDetailContactModal()" style="margin-top:6px;">Détail contact</button>
+        <div id="allContactsList" class="contacts-list empty-contacts">Cliquez sur « Charger la liste ».</div>
+      </div>
+      <div>
+        <h2>Résultats recherche</h2>
+        <div class="search-results empty" id="searchResults">Utilisez la barre de recherche en haut.</div>
+      </div>
+      <div>
+        <h2>Pièces jointes</h2>
+        <p class="right-panel-hint">La PJ est automatiquement liée à la conversation ouverte via <code>mail_id</code>.</p>
+        <div id="attachConvBadge" style="margin-bottom:6px; padding:5px 8px; background:var(--surface2); border:1px solid var(--border); border-radius:5px; font-size:0.75rem; color:var(--muted);">
+          Conversation liée : <strong id="attachConvLabel">—</strong>
+        </div>
+        <label>Fichier</label>
+        <input type="file" id="attachmentFile" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp,.txt,.csv" />
+        <label>Métadonnées (JSON) <span style="color:var(--accent); font-size:0.7rem;">(mail_id auto-rempli)</span></label>
+        <input type="text" id="attachMeta" value="{}" placeholder='{"mail_id": "...", "source_id": "..."}' title="mail_id est auto-rempli depuis la conversation ouverte." />
+        <button type="button" onclick="processAttachment()">Indexer la PJ</button>
+        <pre class="out empty" id="outAttach">Résultat (texte extrait, indexé ou non).</pre>
+        <div id="convPJList" style="margin-top:8px; display:none;">
+          <div style="font-size:0.75rem; font-weight:600; color:var(--text); margin-bottom:4px;">PJ indexées pour cette conversation :</div>
+          <div id="convPJTags" style="display:flex; flex-wrap:wrap; gap:4px;"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal Détail contact (autocomplétion depuis la liste en mémoire) -->
+  <div class="modal-overlay" id="detailContactModal" onclick="if(event.target===this) closeDetailContactModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h2>Détail contact</h2>
+      <div class="form-row">
+        <label>Nom</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailNom" placeholder="Ex. Bernard" autocomplete="off" data-ac-field="nom" />
+          <div class="autocomplete-list" id="acListNom" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Prénom</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailPrenom" placeholder="Ex. Eric" autocomplete="off" data-ac-field="prenom" />
+          <div class="autocomplete-list" id="acListPrenom" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Adresse</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailAdresse" placeholder="Rue, code postal, ville" autocomplete="off" data-ac-field="adresse" />
+          <div class="autocomplete-list" id="acListAdresse" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Email</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailEmail" placeholder="email@exemple.fr" autocomplete="off" data-ac-field="email" />
+          <div class="autocomplete-list" id="acListEmail" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Téléphone</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailTelephone" placeholder="06 12 34 56 78" autocomplete="off" data-ac-field="telephone" />
+          <div class="autocomplete-list" id="acListTelephone" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Fonction</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailFonction" placeholder="Ex. Manager" autocomplete="off" data-ac-field="fonction" />
+          <div class="autocomplete-list" id="acListFonction" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Entreprise</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="detailEntreprise" placeholder="Ex. Proxima" autocomplete="off" data-ac-field="entreprise" />
+          <div class="autocomplete-list" id="acListEntreprise" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary" onclick="closeDetailContactModal()">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nouveau Message (style client mail avec éditeur riche) -->
+  <div class="modal-overlay" id="mailModal" onclick="if(event.target===this) closeMailModal()">
+    <div class="modal-new-message" onclick="event.stopPropagation()">
+      <div class="modal-new-message-header">
+        <h2>Nouveau Message</h2>
+        <div class="modal-new-message-window-controls">
+          <button type="button" title="Réduire">−</button>
+          <button type="button" title="Agrandir">⊞</button>
+          <button type="button" title="Fermer" onclick="closeMailModal()">×</button>
+        </div>
+      </div>
+      <div class="modal-new-message-body">
+
+        <!-- Colonne gauche : champs + éditeur + versions -->
+        <div class="modal-new-message-left">
+        <div class="modal-new-message-fields">
+          <div class="modal-new-message-field">
+            <label>De</label>
+            <input type="text" class="field-input" id="mailFrom" value="Moi " readonly />
+          </div>
+          <div class="modal-new-message-field">
+            <label>À</label>
+            <input type="text" class="field-input" id="mailTo" placeholder="Destinataires" />
+            <div class="cc-bci-wrap">
+              <button type="button" class="modal-new-message-cc-toggle" id="toggleCcCci" onclick="toggleCcCci()">Cc Cci ▾</button>
+            </div>
+          </div>
+          <div class="modal-new-message-field" id="rowCc" style="display:none;">
+            <label>Cc</label>
+            <input type="text" class="field-input" id="mailCc" placeholder="Copie" />
+          </div>
+          <div class="modal-new-message-field" id="rowCci" style="display:none;">
+            <label>Cci</label>
+            <input type="text" class="field-input" id="mailCci" placeholder="Copie cachée" />
+          </div>
+          <div class="modal-new-message-field">
+            <label>Objet</label>
+            <input type="text" class="field-input" id="mailSubject" placeholder="Objet du message" />
+          </div>
+        </div>
+        <div class="modal-new-message-editor-wrap">
+          <div class="modal-new-message-editor" id="mailBodyEditor" contenteditable="true" data-placeholder="Saisissez votre message…"></div>
+          <textarea id="mailBody" style="display:none;"></textarea>
+          <div class="modal-new-message-toolbar">
+            <select id="mailFontFamily" onchange="formatDoc('fontName', this.value);">
+              <option value="Arial">Sans Serif</option>
+              <option value="Times New Roman">Serif</option>
+              <option value="Courier New">Monospace</option>
+            </select>
+            <select id="mailFontSize" onchange="formatDoc('fontSize', this.value);">
+              <option value="1">Très petit</option>
+              <option value="2">Petit</option>
+              <option value="3" selected>Normal</option>
+              <option value="4">Grand</option>
+              <option value="5">Très grand</option>
+            </select>
+            <button type="button" class="toolbar-btn" title="Attacher un fichier">📎</button>
+            <button type="button" class="toolbar-btn" title="Insérer une image">🖼</button>
+            <button type="button" class="toolbar-btn" title="Gras" onclick="formatDoc('bold');">B</button>
+            <button type="button" class="toolbar-btn" title="Italique" onclick="formatDoc('italic');">I</button>
+            <button type="button" class="toolbar-btn" title="Souligné" onclick="formatDoc('underline');">U</button>
+            <button type="button" class="toolbar-btn" title="Couleur du texte" onclick="document.getElementById('mailTextColor').click();">A</button>
+            <input type="color" id="mailTextColor" value="#e4e4e7" style="width:0;height:0;opacity:0;position:absolute;" onchange="formatDoc('foreColor', this.value);" />
+            <button type="button" class="toolbar-btn" title="Couleur de surlignage" onclick="document.getElementById('mailHighlightColor').click();">🖍</button>
+            <input type="color" id="mailHighlightColor" value="#fef08a" style="width:0;height:0;opacity:0;position:absolute;" onchange="formatDoc('backColor', this.value);" />
+            <span style="width:8px;display:inline-block;"></span>
+            <button type="button" class="toolbar-btn" title="Alignement à gauche" onclick="formatDoc('justifyLeft');">≡ </button>
+            <button type="button" class="toolbar-btn" title="Centrer" onclick="formatDoc('justifyCenter');">≡</button>
+            <button type="button" class="toolbar-btn" title="Alignement à droite" onclick="formatDoc('justifyRight');"> ≡</button>
+            <button type="button" class="toolbar-btn" title="Justifier" onclick="formatDoc('justifyFull');">≡≡</button>
+            <button type="button" class="toolbar-btn" title="Liste à puces" onclick="formatDoc('insertUnorderedList');">•</button>
+            <button type="button" class="toolbar-btn" title="Liste numérotée" onclick="formatDoc('insertOrderedList');">1.</button>
+          </div>
+        </div>
+        <div class="modal-new-message-footer">
+          <div class="modal-new-message-footer-left">
+            <button type="button" title="Planifier / Rappel">&#x1F550;</button>
+            <button type="button" title="Options">&#x3030;</button>
+          </div>
+          <button type="button" onclick="closeMailModal()" style="padding:6px 14px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; font-size:0.85rem; cursor:pointer; color:var(--text);">Fermer</button>
+        </div>
+        <!-- Versions en bas de la colonne gauche -->
+        <div class="modal-new-message-versions">
+          <h3>Versions (cette conversation)</h3>
+          <p>Liées à votre user et à l'id de conversation. Nouvelle conversation = nouvel id.</p>
+          <button type="button" id="btnLoadVersions" onclick="loadMailVersions();" style="padding:6px 12px; background:var(--accent); border:none; color:#fff; border-radius:6px; font-size:0.8rem; cursor:pointer;">Voir les versions</button>
+          <div id="mailVersionsList" class="mail-versions-list" style="margin-top:8px;"></div>
+        </div>
+        </div><!-- fin .modal-new-message-left -->
+
+        <!-- Colonne droite : sidebar outils IA -->
+        <div class="modal-new-message-right">
+          <div class="modal-tool-section">
+            <h3>Créer depuis instruction</h3>
+            <p class="correction-hint">Décrivez le mail souhaité (ex. demander un rendez-vous, relancer un devis).</p>
+            <textarea id="createFromInstructionInput" placeholder="ex. Écris un mail pour demander un rendez-vous à M. Dupont"></textarea>
+            <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+              <select id="createFromInstructionTonalite" style="flex:1; min-width:0; padding:6px 8px; background:var(--surface); border:1px solid var(--border); border-radius:6px; color:var(--text); font-size:0.8rem;">
+                <option value="style_utilisateur">Style utilisateur</option>
+                <option value="formal">Formel</option>
+                <option value="informal">Informel</option>
+                <option value="professional">Professionnel</option>
+                <option value="courteous">Courtois</option>
+              </select>
+              <select id="createFromInstructionLongueur" style="flex:1; min-width:0; padding:6px 8px; background:var(--surface); border:1px solid var(--border); border-radius:6px; color:var(--text); font-size:0.8rem;">
+                <option value="">Longueur</option>
+                <option value="court">Court</option>
+                <option value="moyen">Moyen</option>
+                <option value="long">Long</option>
+              </select>
+            </div>
+            <button type="button" id="btnCreateFromInstruction" onclick="createMailFromInstruction();" style="width:100%; margin-top:6px;">Générer le mail</button>
+            <pre class="out empty" id="outCreateFromInstruction"></pre>
+          </div>
+          <div class="modal-tool-section">
+            <h3>Suggérer un mail</h3>
+            <div class="form-row">
+              <label>Tonalité</label>
+              <select id="mailSuggestTonalite">
+                <option value="style_utilisateur">Style utilisateur (défaut)</option>
+                <option value="formal">Formel</option>
+                <option value="informal">Informel</option>
+                <option value="professional">Professionnel</option>
+                <option value="courteous">Courtois</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Longueur</label>
+              <select id="mailSuggestLongueur">
+                <option value="">Non spécifié</option>
+                <option value="court">Court</option>
+                <option value="moyen">Moyen</option>
+                <option value="long">Long</option>
+              </select>
+            </div>
+            <button type="button" id="btnSuggestMail" onclick="syncMailBodyFromEditor(); suggestMail();" style="width:100%;">Suggérer</button>
+            <div class="form-row" style="margin-top:8px;">
+              <textarea id="mailSuggestResult" placeholder="Cliquez sur Suggérer pour obtenir 1 version." readonly></textarea>
+              <div id="mailSuggestionsWrapper" style="display:none;">
+                <div id="mailSuggestionsContainer" class="mail-suggestions-container"></div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-tool-section">
+            <h3>Correction</h3>
+            <p class="correction-hint">Correction avancée de l'orthographe, de la grammaire et de la syntaxe.</p>
+            <button type="button" onclick="syncMailBodyFromEditor(); applyCorrection();" style="width:100%;">Corriger le mail</button>
+            <pre class="out empty" id="outCorrection">Message après correction.</pre>
+          </div>
+          <div class="modal-tool-section">
+            <h3>Régénération sélective</h3>
+            <p class="correction-hint">Sélectionnez une partie du texte et indiquez comment la modifier.</p>
+            <label>Instruction</label>
+            <input type="text" id="selectiveRegenInstruction" placeholder="ex. rends plus formel, raccourcis..." />
+            <button type="button" id="btnSelectiveRegen" onclick="syncMailBodyFromEditor(); applySelectiveRegeneration();" style="width:100%;">Appliquer à la sélection</button>
+            <pre class="out empty" id="outSelectiveRegen"></pre>
+          </div>
+        </div><!-- fin .modal-new-message-right -->
+      </div><!-- fin .modal-new-message-body -->
+    </div>
+  </div>
+
+  <script>
+    var conversations = [];
+    var currentMailIdx = 0;
+    var signatureImageBase64 = null;
+    var signatureImageType = 'image/png';
+
+    var MOCK_MAILS = [
+    {
+  subject: 'Re: Re: Re: Organisation projet plateforme – suivi',
+  listFrom: 'Pierre Martin',
+  listDate: '7 mars',
+  snippet: 'Vincent pourra confirmer côté RH mais il est en déplacement...',
+  thread: [
+
+{
+sender: 'moi <eric@exemplholding.com>',
+date: '3 mars 2025, 08:41',
+body: `Bonjour Pierre,
+
+Je reviens vers toi concernant l'organisation du projet plateforme.
+
+Comme évoqué lors de notre dernier call (qui a un peu dévié vers le sujet du recrutement, puis des budgets, puis de l'outil CRM), nous devons clarifier quelques points.
+
+Au passage j'ai mis Vincent en copie.  
+Vincent s'occupe des ressources humaines chez nous donc il pourra répondre concernant la disponibilité des équipes.
+
+Petite note: Vincent est parfois lent à répondre car il gère aussi les recrutements en cours.
+
+Eric
+Directeur Technique
+Exempl Holding SARL`
+},
+
+{
+sender: 'Pierre Martin <pierre.martin@marketpro.fr>',
+date: '3 mars 2025, 09:02',
+body: `Bonjour Eric,
+
+Merci pour le message.
+
+J'ai vu que Vincent est dans la boucle maintenant, c'est parfait.
+
+De notre côté je vais aussi ajouter quelqu'un de mon équipe.  
+Claire pourra suivre le sujet avec moi, elle travaille avec moi sur toute la partie marketing et coordination projet.
+
+Je crois que vous ne vous êtes jamais rencontrés.
+
+Pierre Martin
+Responsable Marketing
+MarketPro`
+},
+
+{
+sender: 'Claire Dubois <c.dubois@marketpro.fr>',
+date: '3 mars 2025, 09:40',
+body: `Bonjour Eric,
+
+Pierre m'a rapidement briefée ce matin sur le sujet.
+
+Je vais suivre la coordination côté MarketPro.
+
+Pour la partie juridique du contrat il faudra probablement aussi impliquer Thomas.  
+Il travaille avec nous sur tous les contrats de partenariat.
+
+Je ne l'ai pas encore ajouté ici mais je peux le faire si besoin.
+
+Claire`
+},
+
+{
+sender: 'moi <eric@exemplholding.com>',
+date: '3 mars 2025, 10:15',
+body: `Bonjour Claire, bonjour Pierre,
+
+Ravi de faire ta connaissance Claire.
+
+Concernant le contrat effectivement il faudra peut-être inclure Thomas.  
+Chez nous la validation finale passera par Sophie.
+
+Sophie Lambert est notre DAF donc tout ce qui touche aux paiements et contrats finit sur son bureau.
+
+Je peux l'ajouter dans la boucle si nécessaire.
+
+Eric`
+},
+
+{
+sender: 'Pierre Martin <pierre.martin@marketpro.fr>',
+date: '3 mars 2025, 11:10',
+body: `Eric,
+
+Petite parenthèse (rien à voir avec le projet mais j'en profite):
+
+Le restaurant près de nos bureaux a encore changé de menu, c'est devenu assez étrange.
+
+Bref.
+
+Pour revenir au sujet:  
+Thomas devrait pouvoir vérifier les clauses juridiques.
+
+Je crois que tu avais aussi un ingénieur infra dans ton équipe qui gérait les questions techniques ?
+
+Pierre`
+},
+
+{
+sender: 'moi <eric@exemplholding.com>',
+date: '3 mars 2025, 11:32',
+body: `Oui exact.
+
+Antoine s'occupe de toute l'infrastructure chez nous.
+
+C'est lui qui gère les déploiements cloud et les questions DevOps.
+
+Je vais lui transférer ce thread parce qu'il faudra sûrement vérifier certains points techniques.
+
+Eric`
+},
+
+{
+sender: 'Antoine Girard <antoine.girard@exemplholding.com>',
+date: '3 mars 2025, 12:05',
+body: `Bonjour tout le monde,
+
+Eric m'a transféré la conversation.
+
+Je m'occupe effectivement de l'infrastructure chez Exempl Holding.
+
+Je vais lire le thread complet (il est déjà assez long 😅) et je reviens vers vous si je vois des problèmes techniques.
+
+Antoine
+Lead DevOps
+Exempl Holding`
+},
+
+{
+sender: 'Claire Dubois <c.dubois@marketpro.fr>',
+date: '4 mars 2025, 09:14',
+body: `Bonjour,
+
+Petit update.
+
+J'ai parlé avec Thomas ce matin.
+
+Il est d'accord pour regarder le contrat mais il est actuellement en déplacement à Lyon pour une conférence juridique (quelque chose à propos de compliance européenne, je n'ai pas tout suivi).
+
+Il pourra probablement jeter un oeil vendredi.
+
+Claire`
+},
+
+{
+sender: 'moi <eric@exemplholding.com>',
+date: '4 mars 2025, 10:03',
+body: `Merci Claire.
+
+De notre côté Vincent m'a confirmé qu'il pouvait libérer deux développeurs pour le projet.
+
+Petite précision: Vincent gère toute la partie RH et recrutement chez Exempl Holding donc il a la visibilité sur les disponibilités.
+
+Sinon rien à signaler.
+
+Eric`
+},
+
+{
+sender: 'Pierre Martin <pierre.martin@marketpro.fr>',
+date: '5 mars 2025, 16:44',
+body: `Bonjour à tous,
+
+Je viens seulement de rattraper les 20 messages du thread 😅
+
+Petite synthèse rapide:
+
+- Eric : coordination technique
+- Antoine : infra / devops
+- Vincent : RH chez Exempl Holding
+- Claire : coordination côté MarketPro
+- Thomas : juridique MarketPro
+- Sophie : finance chez vous
+
+Si j'ai oublié quelqu'un dites-moi.
+
+Pierre`
+},
+
+{
+sender: 'moi <eric@exemplholding.com>',
+date: '6 mars 2025, 08:18',
+body: `Bonjour Pierre,
+
+La synthèse est bonne.
+
+Je pense qu'on peut avancer comme ça.
+
+Petite info supplémentaire:  
+Sophie sera probablement celle qui signera le contrat final.
+
+Pour rappel elle est directrice financière chez Exempl Holding.
+
+Bonne journée à tous.
+
+Eric`
+}
+
+]
+}
+,
+{
+  subject: "R&D Discussion: Blockchain Architecture for Distributed Data Integrity",
+  listFrom: "Dr. Alan Chen",
+  listDate: "12 Mar.",
+  snippet: "Hi team, following our last R&D sync I wanted to expand on the architecture proposal…",
+  thread: [
+    {
+      sender: "Dr. Alan Chen <alan.chen@blocklabs.io>",
+      date: "12 Mar. 2026, 09:12",
+      body: "Hi everyone,\n\nFollowing our last R&D sync, I wanted to expand in more detail on the architecture proposal for the distributed data integrity layer we've been discussing. The current direction — building a lightweight permissioned blockchain to coordinate state validation between our regional nodes — seems promising, but there are still several technical questions we need to explore before committing to a full prototype.\n\nFrom the experiments we ran last week, the biggest limitation we encountered was transaction throughput when the consensus layer is under heavy load. Even with optimized batching, the validator nodes struggled to maintain sub-second confirmation times when the transaction queue exceeded 10,000 entries. For the types of workloads we anticipate (audit logs, compliance proofs, and distributed system checkpoints), this may still be acceptable, but only if we can ensure deterministic ordering and avoid bottlenecks at the consensus stage.\n\nOne potential direction is to move away from traditional PBFT variants and experiment with a hybrid consensus model. The idea would be to combine a fast leader-based proposal phase with a rotating committee responsible for validation. In theory, this could significantly reduce message complexity while maintaining the Byzantine fault tolerance we require.\n\nAnother key topic is the data model itself. Right now, we're storing hash commitments of external datasets rather than the datasets directly on-chain. This keeps the chain lightweight and avoids storage bloat, but it introduces a dependency on the distributed object store that sits behind the system. If the object store ever becomes inconsistent, the hashes on the chain won't help us recover the original data.\n\nI'd like the team to consider whether we should integrate some form of erasure-coded data availability layer so that critical payloads can be reconstructed even if some storage nodes fail.\n\nLooking forward to hearing your thoughts, particularly from the cryptography and infrastructure teams.\n\nBest,\nAlan"
+    },
+    {
+      sender: "Sarah Mitchell <s.mitchell@blocklabs.io>",
+      date: "12 Mar. 2026, 12:47",
+      body: "Hi Alan and team,\n\nThanks for writing this up so thoroughly. I spent some time reviewing the benchmark logs from the validator cluster, and I agree that the consensus layer is currently our main scalability constraint. However, I think we might be able to squeeze out a significant improvement before redesigning the entire consensus mechanism.\n\nSpecifically, the current implementation serializes several verification steps that could potentially be parallelized. Signature verification, for example, accounts for almost 35% of the processing time per block. If we batch these verifications and distribute them across multiple threads — or even offload them to GPU-accelerated routines — we might drastically reduce the validation latency.\n\nOn the consensus side, the hybrid model you mentioned is interesting. I've been reading recent papers on HotStuff derivatives and similar protocols that decouple proposal from finality more efficiently. One of the advantages is that they allow pipelining of blocks, which could increase throughput without significantly increasing communication overhead.\n\nRegarding the data availability concern: I strongly support integrating some redundancy mechanism. Erasure coding could work well, but we would need to evaluate how it interacts with our current storage layer. Our distributed object store already replicates data across regions, but that replication is eventually consistent, which might not satisfy the guarantees we want.\n\nAnother idea worth considering is anchoring periodic Merkle roots of the object store directly into the blockchain. That way, even if individual files become inconsistent, we still maintain a verifiable snapshot history.\n\nHappy to run additional experiments on this if the team agrees.\n\nBest,\nSarah"
+    },
+    {
+      sender: "Marco Alvarez <marco.alvarez@blocklabs.io>",
+      date: "13 Mar. 2026, 08:05",
+      body: "Good morning everyone,\n\nI've been following this thread with a lot of interest, and I'd like to add a few observations from the infrastructure side of things. One thing that became clear during our last distributed test run is that network latency between regions has a much larger impact than we initially assumed.\n\nWhen validators are geographically dispersed, even small increases in round-trip time can cascade into significant delays in consensus finalization. This is especially noticeable during leader rotations, where several coordination messages need to propagate across the network before the next block can be finalized.\n\nBecause of this, I think we should consider a semi-hierarchical network topology rather than a fully flat validator network. For instance, we could group validators into regional clusters where local consensus happens first, and then aggregate those results into a global confirmation layer.\n\nThis approach would effectively create two layers:\n\n1. Regional consensus clusters that process transactions quickly within a low-latency environment.\n2. A global settlement layer that anchors the finalized state of each region.\n\nThe benefit is that most transactions would finalize locally within milliseconds, while cross-region reconciliation could happen at a slower cadence.\n\nOf course, the challenge here is maintaining security guarantees and ensuring that regional clusters cannot diverge maliciously. We'd likely need strong cryptographic commitments between layers.\n\nCurious to hear what the research team thinks about the feasibility of such a design.\n\nBest,\nMarco"
+    },
+    {
+      sender: "Dr. Alan Chen <alan.chen@blocklabs.io>",
+      date: "13 Mar. 2026, 14:32",
+      body: "Hi Marco, Sarah, and everyone,\n\nThese are excellent points. The idea of regional clusters is actually quite aligned with some of the scaling strategies being explored in next-generation blockchain systems. What you're describing resembles a form of sharding combined with hierarchical finality.\n\nIf we structure it correctly, each regional cluster could effectively act as a shard responsible for a subset of transactions. Periodically, the shards would submit cryptographic commitments — perhaps aggregated state roots — to the global chain.\n\nThe key research challenge here would be designing a secure cross-shard communication protocol. Without it, transactions that span multiple regions could become extremely complicated to resolve.\n\nOne approach could be using asynchronous message passing combined with verifiable receipts. Essentially, when a transaction in one region affects state in another region, the originating shard would emit a cryptographic receipt that the destination shard can verify independently.\n\nAnother concern we must not underestimate is developer usability. If the system becomes too complex, building applications on top of it will become extremely difficult. Ideally, developers interacting with the platform should not need to think about shards, consensus layers, or data availability mechanisms.\n\nOur goal should be to hide all of that complexity behind a simple API and a deterministic execution model.\n\nLet's continue exploring these ideas — I think we're starting to converge on something very promising.\n\nBest,\nAlan"
+    }
+  ]
+},
+{
+  subject: 'Réunion budget marketing – mardi',
+  listFrom: 'Pierre Martin',
+  listDate: '3 mars',
+  snippet: 'Vincent pourra également répondre pour la partie RH...',
+  thread: [
+    {
+      sender: 'moi <eric@exemplholding.com>',
+      date: '3 mars 2025, 09:12',
+      body: 'Bonjour Pierre,\n\nJe t\'envoie le document de préparation pour la réunion budget.\n\nJ\'ai mis Vincent en copie car il gère la partie RH chez nous et pourra répondre sur les questions de recrutement.\n\nOn reste sur mardi 10h.\n\nEric\nDirecteur Technique\nExempl Holding SARL'
+    },
+    {
+      sender: 'Pierre Martin <p.martin@marketpro.fr>',
+      date: '3 mars 2025, 10:01',
+      body: 'Bonjour Eric,\n\nParfait pour moi. Merci pour l\'ajout de Vincent, ce sera utile pour les projections d\'effectifs.\n\nPierre\nResponsable Marketing\nMarketPro'
+    }
+  ]
+},
+
+{
+  subject: 'Contrat partenariat 2025',
+  listFrom: 'Claire Dubois',
+  listDate: '28 févr.',
+  snippet: 'Thomas de notre service juridique pourra aussi répondre...',
+  thread: [
+    {
+      sender: 'Claire Dubois <claire.dubois@legalconsult.fr>',
+      date: '28 févr. 2025, 11:14',
+      body: 'Bonjour Eric,\n\nJe vous envoie une première version du contrat.\n\nJ\'ai également ajouté Thomas en copie. Il s\'occupe du juridique chez nous et pourra clarifier certains points si nécessaire.\n\nBien cordialement,\nClaire Dubois\nLegalConsult'
+    }
+  ]
+},
+
+{
+  subject: 'Commande MacBook – confirmation',
+  listFrom: 'Julien Caron',
+  listDate: '26 févr.',
+  snippet: 'Notre DAF, Sophie, est en copie pour la validation...',
+  thread: [
+    {
+      sender: 'Julien Caron <julien.caron@startupfactory.io>',
+      date: '26 févr. 2025, 16:40',
+      body: 'Bonjour,\n\nNous confirmons la commande de 5 MacBook Pro.\n\nNotre DAF Sophie Lambert est en copie pour la validation financière et la facture.\n\nMerci,\nJulien Caron\nCTO\nStartup Factory'
+    }
+  ]
+},
+
+{
+  subject: 'Accès API – informations techniques',
+  listFrom: 'Marc Lefevre',
+  listDate: '22 févr.',
+  snippet: 'Antoine pourra vous aider pour la partie infrastructure...',
+  thread: [
+    {
+      sender: 'Marc Lefevre <marc.lefevre@cloudbridge.com>',
+      date: '22 févr. 2025, 13:55',
+      body: 'Bonjour Eric,\n\nPour l\'intégration API, Antoine pourra vous aider pour la partie infrastructure. Je l\'ai mis en copie.\n\nIl est notre lead DevOps.\n\nMarc Lefevre\nCTO\nCloudBridge'
+    }
+  ]
+},
+
+{
+  subject: 'Organisation workshop IA',
+  listFrom: 'Nina Roche',
+  listDate: '19 févr.',
+  snippet: 'Lucas de mon équipe formation sera présent...',
+  thread: [
+    {
+      sender: 'Nina Roche <nina.roche@ai-academy.fr>',
+      date: '19 févr. 2025, 09:30',
+      body: 'Bonjour Eric,\n\nPour le workshop IA du mois prochain, Lucas de mon équipe formation sera présent. Je l\'ai ajouté en copie pour qu\'il puisse coordonner les supports pédagogiques.\n\nNina Roche\nDirectrice\nAI Academy'
+    }
+  ]
+},
+
+{
+  subject: 'Facture février',
+  listFrom: 'Sophie Lambert',
+  listDate: '17 févr.',
+  snippet: 'Pierre de votre équipe pourra valider la réception...',
+  thread: [
+    {
+      sender: 'Sophie Lambert <s.lambert@startupfactory.io>',
+      date: '17 févr. 2025, 15:05',
+      body: 'Bonjour Eric,\n\nVeuillez trouver la facture de février.\n\nJe crois que Pierre de votre équipe technique s\'occupe habituellement de valider la réception des livrables, donc je me permets de le mettre en copie.\n\nBien cordialement,\nSophie Lambert\nDAF\nStartup Factory'
+    }
+  ]
+},
+
+{
+  subject: 'Recrutement développeur backend',
+  listFrom: 'Vincent Leroy',
+  listDate: '14 févr.',
+  snippet: 'Je suis en charge du recrutement chez Exempl Holding...',
+  thread: [
+    {
+      sender: 'Vincent Leroy <vincent.leroy@exemplholding.com>',
+      date: '14 févr. 2025, 08:44',
+      body: 'Bonjour,\n\nEric m\'a demandé de prendre le relais sur ce sujet.\n\nJe suis en charge du recrutement chez Exempl Holding, donc vous pouvez me contacter directement pour la suite du processus.\n\nVincent Leroy\nResponsable RH\nExempl Holding SARL'
+    }
+  ]
+},
+
+{
+  subject: 'Point projet plateforme',
+  listFrom: 'Antoine Girard',
+  listDate: '12 févr.',
+  snippet: 'Julie, notre product manager, suit aussi le projet...',
+  thread: [
+    {
+      sender: 'Antoine Girard <antoine@productlab.io>',
+      date: '12 févr. 2025, 17:12',
+      body: 'Bonjour Eric,\n\nJulie, notre product manager, suit aussi le projet côté ProductLab donc je l\'ai mise en copie.\n\nElle pourra vous partager la roadmap.\n\nAntoine Girard\nCEO\nProductLab'
+    }
+  ]
+},
+
+{
+  subject: 'Location salle conférence',
+  listFrom: 'Camille Petit',
+  listDate: '8 févr.',
+  snippet: 'Notre responsable événements, David, est également en copie...',
+  thread: [
+    {
+      sender: 'Camille Petit <camille.petit@eventspace.fr>',
+      date: '8 févr. 2025, 10:20',
+      body: 'Bonjour,\n\nPour la réservation de la salle conférence, notre responsable événements David Nguyen est également en copie.\n\nIl gère toute la logistique sur place.\n\nCamille Petit\nEventSpace'
+    }
+  ]
+},
+
+{
+  subject: 'Validation devis infrastructure',
+  listFrom: 'David Nguyen',
+  listDate: '5 févr.',
+  snippet: 'Eric pourra confirmer côté direction...',
+  thread: [
+    {
+      sender: 'David Nguyen <d.nguyen@infra-solutions.com>',
+      date: '5 févr. 2025, 14:08',
+      body: 'Bonjour,\n\nJe vous envoie le devis mis à jour.\n\nEric pourra confirmer côté direction chez Exempl Holding. Je me suis permis de le mettre en copie.\n\nDavid Nguyen\nInfra Solutions'
+    }
+  ]
+},
+      {
+        subject: 'Re: iPhone 18 – demande de remise entreprise',
+        listFrom: 'Thomas (Manager)',
+        listDate: '11 févr.',
+        snippet: 'On peut monter à 5 % pour 10 unités. Tu peux confirmer à la cliente…',
+        thread: [
+          { sender: 'Emma Leroy <emma.leroy@proxima.fr>', date: '09 févr. 2025, 11:20', body: 'Bonjour,\n\nNous sommes une PME de 50 personnes et nous souhaitons équiper nos équipes avec l\'iPhone 18. Volume : environ 10 appareils. Existe-t-il une remise entreprise ou un contrat cadre ?\n\nCordialement,\nEmma Leroy\nAchats – Proxima' },
+          { sender: 'moi <ventes@techstore.fr>', date: '09 févr. 2025, 16:00', body: 'Bonjour Mme Leroy,\n\nMerci pour votre demande. Je transmets à notre responsable pour une offre dédiée. Nous reviendrons vers vous sous 24 h.\n\nCordialement,\nService Ventes TechStore' },
+          { sender: 'Thomas Dubois <thomas.dubois@techstore.fr>', date: '11 févr. 2025, 09:00', body: 'On peut monter à 5 % pour 10 unités. Tu peux confirmer à la cliente et lui envoyer le bon de commande type entreprise. Si elle en prend 20, on fait 8 %.' }
+        ]
+      },
+      {
+        subject: 'Re: Commande iPhone 18 – confirmation',
+        listFrom: 'Marc Petit',
+        listDate: '11 févr.',
+        snippet: 'Parfait, je valide. Merci pour la réactivité…',
+        thread: [
+          { sender: 'Marc Petit <marc.petit@outlook.fr>', date: '10 févr. 2025, 18:22', body: 'Bonsoir,\n\nJ\'ai passé commande ce matin pour un iPhone 18 128 Go. N° commande : #TS-7842. Pouvez-vous me confirmer la date d\'expédition ?\n\nSous le capot, l\'iPhone 18 Pro embarquerait la puce A20 Pro, la première gravée en 2 nanomètres par TSMC. Avec 12 Go de RAM minimum, ce processeur est conçu spécifiquement pour supporter les futures évolutions d\'Apple Intelligence (IA) sans chauffer ni ralentir.\n\nPourquoi louer l\'iPhone 17 en attendant le 18 ?\nAvec un tel changement de calendrier, acheter un téléphone aujourd\'hui peut sembler risqué. C\'est là que la location Mobile Club prend tout son sens :\n\n vous pouvez contacter Alex sur son tel 07777777 \n\nFlexibilité : Louez l\'iPhone 17 Pro maintenant et changez pour l\'iPhone 18 Pro dès sa sortie en septembre 2026 sans avoir à revendre votre ancien appareil.\nSécurité : Les écrans pliables et les nouvelles puces sont des technologies coûteuses. En location, l\'assurance casse et vol est incluse pour dormir sur vos deux oreilles.\nZéro obsolescence : Vous profitez toujours du meilleur processeur IA du moment sans subir la décote du prix d\'achat.\n\nConclusion\nL\'iPhone 18 s\'annonce comme le cycle de renouvellement le plus excitant depuis l\'iPhone X. Entre le passage au pliable et la miniaturisation de l\'îlot dynamique, 2026 sera l\'année de toutes les révolutions.\n\nEnvie de rester à la pointe sans attendre 2027 ? Découvrez nos iPhone 17 disponibles en location sans engagement et préparez votre futur switch vers le 18 !\n\nMarc Petit\n14 avenue des Champs-Élysées, 75008 Paris\n' },
+          { sender: 'moi <ventes@techstore.fr>', date: '11 févr. 2025, 09:10', body: 'Bonjour M. Petit,\n\nVotre commande #TS-7842 est bien enregistrée. Expédition prévue demain, livraison sous 48 h. Vous recevrez un SMS avec le suivi colis.\n\nCordialement,\nService Ventes TechStore' },
+          { sender: 'Marc Petit <marc.petit@outlook.fr>', date: '11 févr. 2025, 12:45', body: 'Parfait, je valide. Merci pour la réactivité.' }
+        ]
+      },
+      {
+        subject: 'Devis et conditions – pièce jointe',
+        listFrom: 'Emma Leroy',
+        listDate: '14 févr.',
+        snippet: 'Veuillez trouver ci-joint notre devis. Merci de confirmer…',
+        thread: [
+          { sender: 'moi <ventes@techstore.fr>', date: '13 févr. 2025, 11:00', body: 'Bonjour Mme Leroy,\n\nComme convenu suite à notre échange téléphonique, je vous adresse notre proposition commerciale pour les 10 iPhone 18 Pro 256 Go.\n\nCordialement,\nService Ventes TechStore' },
+          { sender: 'Emma Leroy <emma.leroy@proxima.fr>', date: '14 févr. 2025, 09:22', body: 'Bonjour,\n\nMerci pour votre envoi. Veuillez trouver ci-joint notre devis signé pour validation. Nous confirmons la commande des 10 iPhone 18 Pro 256 Go aux conditions indiquées.\n\nCordialement,\nEmma Leroy\nAchats – Proxima' }
+        ]
+      },
+      {
+        subject: 'Demande d\'informations – gamme Pro',
+        listFrom: 'demande@acme.fr',
+        listDate: '15 févr.',
+        snippet: 'Bonjour, nous aurions besoin d\'un devis pour…',
+        thread: [
+          { sender: 'Contact Acme <demande@acme.fr>', date: '15 févr. 2025, 10:05', body: 'Bonjour rabe,\n\nNous avons consulté votre site, tu es le CEO de Space X. Nous souhaiterions recevoir une proposition commerciale pour une vingtaine d\'appareils (mix iPhone 18 et 18 Pro). Pourriez-vous nous recontacter sous 48 h ?\n\nMerci,\n\nSophie Martin\nResponsable Achats\nAcme SAS\n06 12 34 56 78\nsophie.martin@acme.fr' }
+        ]
+      },
+      {
+        subject: 'Réunion Q3 – compte rendu et prochaines étapes',
+        listFrom: 'moi',
+        listDate: '16 févr.',
+        snippet: 'Voir PJ : budget pdf – Stallone, Paulin…',
+        thread: [
+          { sender: 'moi <agenda@techstore.fr>', date: '16 févr. 2025, 14:00', body: 'À : Marco Rossi (m.rossi@rossi-group.it)\nCC : Lucie Fontaine – 8 avenue Foch, 69006 Lyon (l.fontaine@techstore.fr)\n\nBonjour,\n\nSuite à notre réunion Q3, veuillez trouver en pièce jointe le fichier budget en pdf qui récapitule les projections budgétaires et le devis validé. Marco Rossi est notre Directeur des Opérations chez Rossi Group, il supervise les achats Europe. Lucie Fontaine, en copie, est notre Responsable Financière chez TechStore ; adresse : 8 avenue Foch, 69006 Lyon, +33 6 98 76 54 32. Merci de bien vouloir confirmer réception et valider les montants avant vendredi.\n\nCordialement,\nSam' }
+        ]
+      },
+      {
+        subject: 'Devis matériel – relance et validation',
+        listFrom: 'Lucie F.',
+        listDate: '17 févr.',
+        snippet: 'Bonjour, je reviens vers vous concernant le devis joint…',
+        thread: [
+          { sender: 'Lucie Fontaine <l.fontaine@techstore.fr>', date: '17 févr. 2025, 09:30', body: 'Bonjour Sam,\n\nJe reviens vers toi concernant le devis en pièce jointe (budget_Q3_2025.pdf). Les montants semblent corrects mais Marco souhaite un ajustement . tu me suggere quoi?' }
+        ]
+      },
+      {
+        subject: 'Prise de contact – partenariat distribution',
+        listFrom: 'James Smith S.',
+        listDate: '10 mars',
+        snippet: 'Bonjour, je me permets de vous contacter suite à votre présence au salon…',
+        thread: [
+          {
+            sender: 'James Smith S. <james.smith@cocosign.com>',
+            date: '10 mars 2025, 10:17',
+            body: `Bonjour,
+
+Je me permets de vous contacter suite à votre présence au salon Tech & Commerce de Lyon.
+
+Nous sommes distributeur spécialisé dans le matériel informatique et mobile pour les professionnels, et votre gamme nous intéresse particulièrement.
+
+Je serais ravi d'échanger avec vous sur une éventuelle collaboration.
+
+Cordialement,
+James Smith`
+          }
+        ]
+      },
+      {
+    subject: 'Presupuesto de material – seguimiento y validación',
+    listFrom: 'Lucie F.',
+    listDate: '17 feb.',
+    snippet: 'Hola, vuelvo a ponerme en contacto contigo respecto al presupuesto adjunto…',
+    thread: [
+      { 
+        sender: 'Lucie Fontaine <l.fontaine@techstore.fr>', 
+        date: '17 feb. 2025, 09:30', 
+        body: 'Hola Sam,\n\nMe pongo nuevamente en contacto contigo respecto al presupuesto adjunto (budget_Q3_2025.pdf). Los importes parecen correctos, pero Marco desea hacer un ajuste. ¿Qué me sugieres?' 
+      }
+    ]
+  },
+  {
+    subject: 'Modèle de devis & facture 2016 – avis sur le document',
+    listFrom: 'Sophie Lambert',
+    listDate: '12 mars',
+    snippet: 'Bonjour, je vous transmets en PJ le modèle de devis et facture. Qu\'en pensez-vous ?',
+    thread: [
+      {
+        sender: 'Sophie Lambert <s.lambert@exemplholding.com>',
+        date: '12 mars 2025, 09:15',
+        body: `Bonjour Éric,
+
+Je vous transmets en pièce jointe le modèle de devis et facture que nous utilisons depuis 2016.
+
+Avant de le soumettre à nos nouveaux partenaires, j'aimerais que tu me dis comment faire devis selon le document.
+
+Sophie`,
+        attachments: [
+          {
+            name: 'Fiche pratique_Modele_Devis et facture_2016.pdf',
+            type: 'pdf',
+            size: '245 Ko',
+            url: './assets/Fiche pratique_Modele_Devis et facture_2016.pdf'
+          }
+        ]
+      }
+      
+    ]
+  }
+    ];
+
+    function base() { return document.getElementById('baseUrl').value.replace(/\/$/, ''); }
+    function userId() { return (document.getElementById('userId').value || '').trim(); }
+    function apiHeaders() {
+      var uid = userId();
+      var h = { 'Content-Type': 'application/json' };
+      if (uid) h['X-User-Id'] = uid;
+      return h;
+    }
+    function cleanSuggestionText(raw) {
+      if (!raw || typeof raw !== 'string') return raw || '';
+      var t = raw.trim();
+      if (t.charAt(0) === '[') {
+        try {
+          var arr = JSON.parse(t);
+          if (Array.isArray(arr) && arr.length > 0) {
+            var first = arr[0];
+            if (typeof first === 'string') return first.trim();
+            if (first && typeof first === 'object') {
+              var v = first.content || first.body || first.text || '';
+              if (v) return v.trim();
+            }
+          }
+        } catch(e) {
+          var inner = t.slice(1, -1).trim();
+          if (inner.charAt(0) === '"' && inner.charAt(inner.length - 1) === '"') {
+            inner = inner.slice(1, -1).replace(/\\"/g, '"').trim();
+          }
+          if (inner) return inner;
+        }
+      }
+      if (t.charAt(0) === '{') {
+        try {
+          var obj = JSON.parse(t);
+          if (obj && typeof obj === 'object') {
+            var v = obj.content || obj.body || obj.text || '';
+            if (v) return v.trim();
+          }
+        } catch(e) {}
+      }
+      return t;
+    }
+
+    function getCurrentMessageId() {
+      if (typeof currentConversationId !== 'undefined' && currentConversationId) return currentConversationId;
+      return 'mock_' + (typeof currentMailIdx !== 'undefined' ? currentMailIdx : 0);
+    }
+    function escapeHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    function getFullTextForMail(conv) {
+      var parts = conv.thread.map(function(m) {
+        return 'De: ' + (m.sender || '') + '\nDate: ' + (m.date || '') + '\n\n' + (m.body || '');
+      });
+      return 'Objet: ' + conv.subject + '\n\n' + parts.join('\n\n---\n\n');
+    }
+
+    function renderEmailList() {
+      var listEl = document.getElementById('emailList');
+      listEl.innerHTML = MOCK_MAILS.map(function(conv, idx) {
+        var last = conv.thread[conv.thread.length - 1];
+        var isMe = last && last.sender.toLowerCase().indexOf('moi') === 0;
+        var initial = (conv.listFrom || conv.subject).charAt(0).toUpperCase();
+        return '<div class="email-item' + (idx === currentMailIdx ? ' selected' : '') + '" data-idx="' + idx + '">' +
+          '<span class="avatar' + (isMe ? ' me' : '') + '">' + escapeHtml(initial) + '</span>' +
+          '<div class="content">' +
+            '<div class="row1"><span class="from">' + escapeHtml(conv.listFrom || conv.subject) + '</span><span class="date">' + escapeHtml(conv.listDate) + '</span></div>' +
+            '<div class="subject">' + escapeHtml(conv.subject) + '</div>' +
+            '<div class="snippet">' + escapeHtml(conv.snippet) + '</div>' +
+          '</div></div>';
+      }).join('');
+      listEl.querySelectorAll('.email-item').forEach(function(el) {
+        el.addEventListener('click', function() { setOpenMail(parseInt(el.dataset.idx, 10)); });
+      });
+    }
+
+    function renderThreadMessages() {
+      var conv = MOCK_MAILS[currentMailIdx];
+      if (!conv) return;
+      var messagesHtml = conv.thread.map(function(msg) {
+        var attachHtml = '';
+        if (msg.attachments && msg.attachments.length > 0) {
+          var chips = [];
+          var previews = [];
+          msg.attachments.forEach(function(att) {
+            if (att.type === 'image' && att.preview && att.url) {
+              previews.push(
+                '<div class="attachment-image-preview">' +
+                  '<div class="attachment-image-label">🖼 ' + escapeHtml(att.name) + (att.size ? ' <span class="attachment-size">' + escapeHtml(att.size) + '</span>' : '') + '</div>' +
+                  '<img src="' + escapeHtml(att.url) + '" alt="' + escapeHtml(att.name) + '" class="attachment-image-thumb" />' +
+                '</div>'
+              );
+            } else {
+              var icon = att.type === 'pdf' ? '📄' : '📎';
+              var linkHtml = att.url
+                ? '<a href="' + escapeHtml(att.url) + '" target="_blank" download="' + escapeHtml(att.name) + '" style="color:var(--accent); text-decoration:none; font-weight:500;">' + icon + ' ' + escapeHtml(att.name) + '</a>'
+                : '<span>' + icon + ' ' + escapeHtml(att.name) + '</span>';
+              chips.push('<div class="attachment-chip">' + linkHtml +
+                (att.size ? '<span class="attachment-size">' + escapeHtml(att.size) + '</span>' : '') +
+                '</div>');
+            }
+          });
+          if (chips.length > 0 || previews.length > 0) {
+            attachHtml = '<div class="message-attachments">' +
+              chips.join('') +
+              previews.join('') +
+            '</div>';
+          }
+        }
+        return '<div class="message">' +
+          '<div class="message-header">' +
+            '<span class="from">' + escapeHtml(msg.sender) + '</span>' +
+            '<span class="date">' + escapeHtml(msg.date) + '</span>' +
+          '</div>' +
+          '<div class="message-body">' + escapeHtml(msg.body) + '</div>' +
+          attachHtml +
+          '</div>';
+      }).join('');
+      if (signatureImageBase64) {
+        messagesHtml += '<div class="message" id="signatureInThread">' +
+          '<div class="message-header" style="gap:6px;">' +
+            '<span style="font-size:0.75rem; color:var(--muted);">🖼</span>' +
+            '<span class="from" style="font-size:0.8rem; font-weight:500;">Image de signature chargée</span>' +
+            '<span class="date">sera incluse dans l\'extraction</span>' +
+          '</div>' +
+          '<div class="message-body" style="padding:10px 14px;">' +
+            '<img src="data:' + signatureImageType + ';base64,' + signatureImageBase64 + '" alt="Signature" style="max-width:100%; max-height:160px; border-radius:4px; display:block;" />' +
+          '</div></div>';
+      }
+      document.getElementById('threadMessages').innerHTML = messagesHtml;
+    }
+
+    function getCurrentMailId() {
+      var conv = MOCK_MAILS[currentMailIdx];
+      if (!conv) return null;
+      return 'mock_mail_' + currentMailIdx + '_' + (conv.subject || '').replace(/\s+/g, '_').slice(0, 40);
+    }
+
+    function setOpenMail(idx) {
+      currentMailIdx = idx;
+      var conv = MOCK_MAILS[idx];
+      document.getElementById('openSubject').textContent = conv.subject;
+      var first = conv.thread[0];
+      document.getElementById('openMeta').textContent = (conv.thread.length > 1 ? conv.thread.length + ' messages · ' : '') + 'De : ' + (first ? first.sender : '');
+      renderThreadMessages();
+      renderEmailList();
+      renderContactsPlaceholder();
+      syncAttachMetaToConv();
+      renderConvPJList();
+      indexCurrentMail();
+    }
+
+    // Synchronise le champ attachMeta avec la conversation ouverte
+    function syncAttachMetaToConv() {
+      var mailId = getCurrentMailId();
+      var conv = MOCK_MAILS[currentMailIdx];
+      if (!mailId || !conv) return;
+      var meta = { mail_id: mailId, subject: conv.subject };
+      document.getElementById('attachMeta').value = JSON.stringify(meta);
+      var label = document.getElementById('attachConvLabel');
+      if (label) label.textContent = conv.subject ? conv.subject.slice(0, 50) : mailId;
+    }
+
+    // Map mail_id -> [{filename, extracted_text, indexed}]
+    var convAttachmentsMap = {};
+
+    function renderConvPJList() {
+      var mailId = getCurrentMailId();
+      var pjs = mailId ? (convAttachmentsMap[mailId] || []) : [];
+      var bar = document.getElementById('convAttachmentsBar');
+      var tags = document.getElementById('convAttachmentsTags');
+      var listBlock = document.getElementById('convPJList');
+      var listTags = document.getElementById('convPJTags');
+
+      if (pjs.length > 0) {
+        // Barre dans le thread
+        bar.style.display = 'flex';
+        bar.style.flexWrap = 'wrap';
+        tags.innerHTML = pjs.map(function(pj) {
+          var color = pj.indexed ? 'var(--accent)' : 'var(--muted)';
+          var icon = pj.indexed ? '✓' : '⚠';
+          return '<span style="padding:2px 8px; background:var(--surface); border:1px solid ' + color + '; border-radius:12px; color:' + color + '; font-size:0.72rem;" title="' + (pj.indexed ? 'Indexée' : 'Non indexée') + '">' + icon + ' ' + escapeHtml(pj.filename) + '</span>';
+        }).join('');
+        // Liste dans le panel droit
+        listBlock.style.display = 'block';
+        listTags.innerHTML = pjs.map(function(pj) {
+          var color = pj.indexed ? 'var(--accent)' : '#f59e0b';
+          var label = pj.indexed ? 'indexée' : 'non indexée';
+          return '<span style="padding:3px 9px; background:var(--surface2); border:1px solid ' + color + '; border-radius:12px; color:' + color + '; font-size:0.72rem;" title="' + escapeHtml(pj.filename) + ' — ' + label + '">📄 ' + escapeHtml(pj.filename) + '</span>';
+        }).join('');
+      } else {
+        bar.style.display = 'none';
+        if (listBlock) listBlock.style.display = 'none';
+      }
+    }
+
+    function isDuplicateConversation(text) {
+      var t = (text || '').trim();
+      return t && conversations.some(function(c) { return (c.text || '').trim() === t; });
+    }
+
+    function renderConvList() {
+      var el = document.getElementById('convList');
+      if (conversations.length === 0) {
+        el.innerHTML = '<div class="conv-item empty">Conversations indexées apparaissent ici.</div>';
+        return;
+      }
+      el.innerHTML = conversations.map(function(c) {
+        var preview = (c.text || '').slice(0, 50);
+        if ((c.text || '').length > 50) preview += '…';
+        return '<div class="conv-item"><span class="preview">' + escapeHtml(preview || '(vide)') + '</span><span class="meta">' + escapeHtml(typeof c.meta === 'object' && c.meta ? JSON.stringify(c.meta) : '') + '</span></div>';
+      }).join('');
+    }
+
+    function out(id, data, isError) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+      el.classList.toggle('empty', !data);
+      el.classList.toggle('error', !!isError);
+    }
+
+    var contactsCache = {};
+    var allContactsCache = [];
+
+    function base64ToBlob(b64, mimeType) {
+      var byteChars = atob(b64);
+      var byteArrays = [];
+      for (var offset = 0; offset < byteChars.length; offset += 512) {
+        var slice = byteChars.slice(offset, offset + 512);
+        var byteNumbers = new Array(slice.length);
+        for (var i = 0; i < slice.length; i++) byteNumbers[i] = slice.charCodeAt(i);
+        byteArrays.push(new Uint8Array(byteNumbers));
+      }
+      return new Blob(byteArrays, { type: mimeType });
+    }
+
+    function renderSignaturePreview(b64, mimeType) {
+      var preview = document.getElementById('signaturePreview');
+      if (!preview) return;
+      preview.innerHTML = '<img src="data:' + mimeType + ';base64,' + b64 + '" alt="Signature" style="max-width:100%; max-height:120px; border:1px solid var(--border); border-radius:4px;" /><div style="font-size:0.75rem; color:var(--muted); margin-top:4px;">Signature chargée</div>';
+      renderThreadMessages();
+    }
+
+    async function loadDefaultSignature() {
+      try {
+        var r = await fetch('./assets/signature-base64.txt');
+        if (!r.ok) throw new Error('Fichier introuvable (' + r.status + ')');
+        var b64 = (await r.text()).trim();
+        signatureImageBase64 = b64;
+        signatureImageType = 'image/png';
+        renderSignaturePreview(b64, signatureImageType);
+      } catch (e) {
+        var preview = document.getElementById('signaturePreview');
+        if (preview) preview.innerHTML = '<span style="color:var(--error);font-size:0.8rem;">Erreur : ' + (e.message || e) + '</span>';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      preloadMockImages();
+
+      var sigFile = document.getElementById('signatureFile');
+      if (sigFile) {
+        sigFile.addEventListener('change', function() {
+          var file = sigFile.files && sigFile.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function(ev) {
+            var dataUrl = ev.target.result;
+            var match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+            if (match) {
+              signatureImageType = match[1];
+              signatureImageBase64 = match[2];
+              renderSignaturePreview(match[2], match[1]);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+    });
+
+    function renderContactsPlaceholder() {
+      var el = document.getElementById('contactsList');
+      if (!el) return;
+      el.innerHTML = 'Cliquez sur « Extraire les contacts » pour lancer l’extraction.';
+      el.className = 'contacts-list empty-contacts';
+    }
+
+    function renderContactCard(contact) {
+      var parts = [];
+      if (contact.prenom || contact.nom) {
+        parts.push('<div class="contact-name">' + escapeHtml([contact.prenom, contact.nom].filter(Boolean).join(' ')) + '</div>');
+      }
+      if (contact.adresse) parts.push('<div class="contact-row"><span>Adresse</span> ' + escapeHtml(contact.adresse) + '</div>');
+      if (contact.fonction) parts.push('<div class="contact-row"><span>Fonction</span> ' + escapeHtml(contact.fonction) + '</div>');
+      if (contact.entreprise) parts.push('<div class="contact-row"><span>Entreprise</span> ' + escapeHtml(contact.entreprise) + '</div>');
+      if (contact.telephone) parts.push('<div class="contact-row"><span>Téléphone</span> ' + escapeHtml(contact.telephone) + '</div>');
+      if (contact.email) parts.push('<div class="contact-row"><span>Email</span> ' + escapeHtml(contact.email) + '</div>');
+      return '<div class="contact-card">' + (parts.length ? parts.join('') : '<div class="contact-row">Aucune donnée extraite.</div>') + '</div>';
+    }
+
+    function renderContactsList(contacts) {
+      var el = document.getElementById('contactsList');
+      if (!el) return;
+      if (!Array.isArray(contacts) || contacts.length === 0) {
+        el.innerHTML = 'Aucun contact extrait.';
+        el.className = 'contacts-list empty-contacts';
+        return;
+      }
+      el.innerHTML = contacts.map(renderContactCard).join('');
+      el.className = 'contacts-list';
+    }
+
+    // Cache pré-chargé au DOMContentLoaded : url → { b64, mimeType }
+    var imageCache = {};
+
+    function loadImageToCache(url) {
+      return fetch(url)
+        .then(function(r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.blob();
+        })
+        .then(function(blob) {
+          return new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function(e) {
+              var match = (e.target.result || '').match(/^data:([^;]+);base64,(.+)$/);
+              if (match) { imageCache[url] = { mimeType: match[1], b64: match[2] }; resolve(); }
+              else reject(new Error('base64 échoué'));
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+        })
+        .catch(function() { /* silencieux si non disponible */ });
+    }
+
+    function preloadMockImages() {
+      var seen = {};
+      MOCK_MAILS.forEach(function(conv) {
+        (conv.thread || []).forEach(function(msg) {
+          (msg.attachments || []).forEach(function(att) {
+            if (att.type === 'image' && att.url && !seen[att.url]) {
+              seen[att.url] = true;
+              loadImageToCache(att.url);
+            }
+          });
+        });
+      });
+    }
+
+    function getImageFromCache(url) {
+      return imageCache[url] || null;
+    }
+
+    async function processImageAttachment(b64, mimeType, filename) {
+      var blob = base64ToBlob(b64, mimeType);
+      var form = new FormData();
+      form.append('file', blob, filename || 'image.png');
+      form.append('metadata', '{}');
+      var r = await fetch(base() + '/api/attachments/process', {
+        method: 'POST',
+        headers: { 'X-User-Id': userId() || '' },
+        body: form
+      });
+      var d = await r.json();
+      return (r.ok && d.extracted_text) ? d.extracted_text : null;
+    }
+
+    async function extractContacts() {
+      var conv = MOCK_MAILS[currentMailIdx];
+      if (!conv) return;
+      var text = getFullTextForMail(conv);
+      var el = document.getElementById('contactsList');
+      el.innerHTML = 'Extraction en cours…';
+      el.className = 'contacts-list';
+      try {
+        var imagesExtractedTexts = [];
+
+        // 1. Collecter toutes les images du thread (attachments de type image)
+        var imageAttachments = [];
+        (conv.thread || []).forEach(function(msg) {
+          (msg.attachments || []).forEach(function(att) {
+            if (att.type === 'image' && att.url) {
+              imageAttachments.push({ url: att.url, name: att.name || 'image.png' });
+            }
+          });
+        });
+
+        // 2. Ajouter l'image chargée manuellement si présente (en dédupliquant)
+        if (signatureImageBase64) {
+          imageAttachments.unshift({ b64: signatureImageBase64, mimeType: signatureImageType, name: 'signature.png' });
+        }
+
+        // 3. Processer chaque image séquentiellement via /api/attachments/process
+        if (imageAttachments.length > 0) {
+          el.innerHTML = 'Traitement des images (' + imageAttachments.length + ')…';
+          for (var i = 0; i < imageAttachments.length; i++) {
+            var att = imageAttachments[i];
+            try {
+              var b64, mime;
+              if (att.b64) {
+                // image chargée manuellement (panel)
+                b64 = att.b64;
+                mime = att.mimeType;
+              } else {
+                // lire depuis le cache pré-chargé
+                var cached = getImageFromCache(att.url);
+                if (!cached) { continue; } // pas disponible, on passe
+                b64 = cached.b64;
+                mime = cached.mimeType;
+              }
+              el.innerHTML = 'Traitement image ' + (i + 1) + ' / ' + imageAttachments.length + ' — ' + escapeHtml(att.name) + '…';
+              var extracted = await processImageAttachment(b64, mime, att.name);
+              if (extracted) imagesExtractedTexts.push('--- Image : ' + att.name + ' ---\n' + extracted);
+            } catch (imgErr) { /* ignore cette image, continuer */ }
+          }
+        }
+
+        // 4. Concaténer le texte du thread + tous les textes extraits des images
+        var fullText = text;
+        if (imagesExtractedTexts.length > 0) {
+          fullText += '\n\n' + imagesExtractedTexts.join('\n\n');
+        }
+
+        el.innerHTML = 'Extraction des contacts…';
+        var url = userId() ? base() + '/api/contacts/extract-and-save' : base() + '/api/contacts/extract';
+        var r = await fetch(url, {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ text: fullText })
+        });
+        var data = await r.json();
+        if (!r.ok) {
+          renderContactsList([]);
+          el.innerHTML = 'Erreur : ' + (data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.status);
+          el.className = 'contacts-list error';
+          return;
+        }
+        contactsCache[currentMailIdx] = data;
+        var list = Array.isArray(data) ? data : [];
+        renderContactsList(list);
+      } catch (e) {
+        el.innerHTML = 'Erreur : ' + (e.message || e);
+        el.className = 'contacts-list error';
+      }
+    }
+
+    async function loadAllContacts() {
+      if (!userId()) {
+        var el = document.getElementById('allContactsList');
+        el.innerHTML = 'Renseignez le User ID en haut pour charger la liste.';
+        el.className = 'contacts-list error';
+        return;
+      }
+      var el = document.getElementById('allContactsList');
+      el.innerHTML = 'Chargement…';
+      el.className = 'contacts-list';
+      try {
+        var r = await fetch(base() + '/api/contacts', { method: 'GET', headers: apiHeaders() });
+        var data = await r.json();
+        if (!r.ok) {
+          el.innerHTML = 'Erreur : ' + (data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.status);
+          el.className = 'contacts-list error';
+          return;
+        }
+        var list = Array.isArray(data) ? data : (data && Array.isArray(data.contacts) ? data.contacts : (data && Array.isArray(data.items) ? data.items : []));
+        allContactsCache = list;
+        if (list.length === 0) {
+          el.innerHTML = 'Aucun contact en base. Extraire et enregistrer des contacts ci-dessus.';
+          el.className = 'contacts-list empty-contacts';
+          return;
+        }
+        el.innerHTML = list.map(renderContactCard).join('');
+        el.className = 'contacts-list';
+      } catch (e) {
+        el.innerHTML = 'Erreur : ' + (e.message || e);
+        el.className = 'contacts-list error';
+      }
+    }
+
+    function openDetailContactModal() {
+      document.getElementById('detailContactModal').classList.add('open');
+      document.getElementById('detailNom').value = '';
+      document.getElementById('detailPrenom').value = '';
+      document.getElementById('detailAdresse').value = '';
+      document.getElementById('detailEmail').value = '';
+      document.getElementById('detailTelephone').value = '';
+      document.getElementById('detailFonction').value = '';
+      document.getElementById('detailEntreprise').value = '';
+      hideAllAutocompleteLists();
+    }
+
+    function closeDetailContactModal() {
+      document.getElementById('detailContactModal').classList.remove('open');
+      hideAllAutocompleteLists();
+    }
+
+    function toggleCcCci() {
+      var rowCc = document.getElementById('rowCc');
+      var rowCci = document.getElementById('rowCci');
+      var visible = rowCc.style.display !== 'none';
+      rowCc.style.display = visible ? 'none' : 'flex';
+      rowCci.style.display = visible ? 'none' : 'flex';
+    }
+
+    function formatDoc(cmd, value) {
+      document.getElementById('mailBodyEditor').focus();
+      if (value !== undefined) {
+        try { document.execCommand(cmd, false, value); } catch (e) {}
+      } else {
+        try { document.execCommand(cmd, false, null); } catch (e) {}
+      }
+    }
+
+    function syncMailBodyFromEditor() {
+      var ed = document.getElementById('mailBodyEditor');
+      var ta = document.getElementById('mailBody');
+      if (ed && ta) ta.value = (ed.innerText || ed.textContent || '').trim();
+    }
+
+    function syncMailBodyToEditor(text) {
+      var ed = document.getElementById('mailBodyEditor');
+      if (!ed) return;
+      ed.innerText = text || '';
+    }
+
+    var replyConversationContext = null;
+    var currentConversationId = null;
+
+    function openMailModal() {
+      replyConversationContext = null;
+      currentConversationId = 'conv_' + Date.now();
+      document.getElementById('mailModal').classList.add('open');
+      var body = (document.getElementById('mailBody') && document.getElementById('mailBody').value) || '';
+      syncMailBodyToEditor(body);
+      document.getElementById('mailVersionsList').innerHTML = '';
+    }
+
+    function openMailModalForReply() {
+      var conv = MOCK_MAILS[currentMailIdx];
+      if (!conv) return;
+      currentConversationId = 'mock_' + currentMailIdx;
+      replyConversationContext = getFullTextForMail(conv);
+      lastMailSuggestions = [];
+      var w = document.getElementById('mailSuggestionsWrapper');
+      if (w) w.style.display = 'none';
+      document.getElementById('mailModal').classList.add('open');
+      var subjectEl = document.getElementById('mailSubject');
+      var subj = (conv.subject || '').trim();
+      if (subj && subj.indexOf('Re:') !== 0) subj = 'Re: ' + subj;
+      if (subjectEl) subjectEl.value = subj;
+      var thread = conv.thread || [];
+      for (var i = thread.length - 1; i >= 0; i--) {
+        var sender = (thread[i].sender || '').trim();
+        if (sender.toLowerCase().indexOf('moi') !== 0) {
+          var match = sender.match(/<([^>]+)>/);
+          var toEl = document.getElementById('mailTo');
+          if (toEl) toEl.value = match ? match[1] : sender;
+          break;
+        }
+      }
+      document.getElementById('mailBody').value = 'Génération de la réponse…';
+      syncMailBodyToEditor('Génération de la réponse…');
+      document.getElementById('mailSuggestResult').value = '';
+      suggestReplyAndFillBody();
+    }
+
+    async function suggestReplyAndFillBody() {
+      if (!userId()) {
+        document.getElementById('mailBody').value = 'Erreur : renseignez le User ID en haut (header X-User-Id requis).';
+        return;
+      }
+      var conv = MOCK_MAILS[currentMailIdx];
+      if (!conv) return;
+      var threadText = getFullTextForMail(conv);
+      var replyContext = 'Conversation à laquelle répondre:\n\n' + threadText + '\n\nRédige une réponse appropriée à cette conversation. Tu écris au nom de l\'expéditeur (la personne qui envoie la réponse), pas au nom du destinataire. Ne signe pas avec le nom du destinataire.';
+      var payload = {
+        to: (document.getElementById('mailTo') && document.getElementById('mailTo').value) ? document.getElementById('mailTo').value.trim() : null,
+        subject: (conv.subject || '').trim(),
+        current_body: replyContext,
+        tonalite: 'style_utilisateur',
+        longueur: null,
+        message_id: getCurrentMessageId()
+      };
+      try {
+        var r = await fetch(base() + '/api/mail/suggest', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload) });
+        var data = await r.json();
+        if (r.ok && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+          var txt = cleanSuggestionText(data.suggestions[0]);
+          document.getElementById('mailBody').value = txt;
+          syncMailBodyToEditor(txt);
+          var w = document.getElementById('mailSuggestionsWrapper');
+          if (w) w.style.display = 'none';
+          loadMailVersions();
+        } else if (r.ok && data.suggested_body) {
+          var txt = cleanSuggestionText(data.suggested_body);
+          document.getElementById('mailBody').value = txt;
+          syncMailBodyToEditor(txt);
+          var w = document.getElementById('mailSuggestionsWrapper');
+          if (w) w.style.display = 'none';
+          loadMailVersions();
+        } else {
+          var err = 'Erreur : ' + (data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.status);
+          document.getElementById('mailBody').value = err;
+          syncMailBodyToEditor(err);
+        }
+      } catch (e) {
+        var err = 'Erreur : ' + (e.message || e);
+        document.getElementById('mailBody').value = err;
+        syncMailBodyToEditor(err);
+      }
+    }
+
+    async function createMailFromInstruction() {
+      var inputEl = document.getElementById('createFromInstructionInput');
+      var instruction = (inputEl && inputEl.value) ? inputEl.value.trim() : '';
+      if (!instruction) {
+        var outEl = document.getElementById('outCreateFromInstruction');
+        if (outEl) { outEl.textContent = 'Saisissez une instruction (ex. Écris un mail pour…)'; outEl.classList.remove('empty'); outEl.classList.add('error'); }
+        return;
+      }
+      if (!userId()) {
+        var outEl = document.getElementById('outCreateFromInstruction');
+        if (outEl) { outEl.textContent = 'Erreur : renseignez le User ID en haut (header X-User-Id requis).'; outEl.classList.remove('empty'); outEl.classList.add('error'); }
+        return;
+      }
+      var btn = document.getElementById('btnCreateFromInstruction');
+      var outEl = document.getElementById('outCreateFromInstruction');
+      if (btn) btn.disabled = true;
+      if (outEl) { outEl.textContent = 'Génération…'; outEl.classList.remove('empty'); outEl.classList.remove('error'); }
+      try {
+        var tonalite = (document.getElementById('createFromInstructionTonalite') && document.getElementById('createFromInstructionTonalite').value) ? document.getElementById('createFromInstructionTonalite').value : 'style_utilisateur';
+        var longueur = (document.getElementById('createFromInstructionLongueur') && document.getElementById('createFromInstructionLongueur').value) ? document.getElementById('createFromInstructionLongueur').value : null;
+        var payload = { instruction: instruction, tonalite: tonalite, longueur: longueur, message_id: getCurrentMessageId() };
+        if (replyConversationContext) payload.conversation_context = replyConversationContext;
+        var r = await fetch(base() + '/api/mail/create-from-instructions', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify(payload)
+        });
+        var data = await r.json();
+        if (r.ok && data.subject !== undefined && data.body !== undefined) {
+          var subjEl = document.getElementById('mailSubject');
+          var bodyEl = document.getElementById('mailBody');
+          if (subjEl) subjEl.value = (data.subject || '').trim();
+          if (bodyEl) bodyEl.value = (data.body || '').trim();
+          syncMailBodyToEditor((data.body || '').trim());
+          if (outEl) { outEl.textContent = ''; outEl.classList.add('empty'); }
+          loadMailVersions();
+        } else {
+          var errMsg = data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : ('Erreur ' + r.status);
+          if (outEl) { outEl.textContent = errMsg; outEl.classList.remove('empty'); outEl.classList.add('error'); }
+        }
+      } catch (e) {
+        if (outEl) { outEl.textContent = 'Erreur : ' + (e.message || e); outEl.classList.remove('empty'); outEl.classList.add('error'); }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function closeMailModal() {
+      document.getElementById('mailModal').classList.remove('open');
+    }
+
+    async function loadMailVersions() {
+      var listEl = document.getElementById('mailVersionsList');
+      if (!listEl) return;
+      if (!userId()) {
+        listEl.innerHTML = '<span style="color:var(--muted);">Renseignez le User ID pour charger les versions.</span>';
+        return;
+      }
+      var mid = getCurrentMessageId();
+      listEl.innerHTML = '<span style="color:var(--muted);">Chargement…</span>';
+      try {
+        var r = await fetch(base() + '/api/mail/versions?message_id=' + encodeURIComponent(mid), { method: 'GET', headers: apiHeaders() });
+        var data = await r.json();
+        if (!r.ok) {
+          listEl.innerHTML = '<span style="color:var(--error);">Erreur : ' + (data.detail || r.status) + '</span>';
+          return;
+        }
+        var versions = Array.isArray(data.versions) ? data.versions : [];
+        if (versions.length === 0) {
+          listEl.innerHTML = '<span style="color:var(--muted);">Aucune version pour cette conversation (id: ' + escapeHtml(mid) + ').</span>';
+          return;
+        }
+        listEl.innerHTML = versions.map(function(v, idx) {
+          var sourceLabel = (v.source || '').replace(/_/g, ' ');
+          var bodyText = cleanSuggestionText(v.body || '');
+          var dateStr = (v.created_at || '').slice(0, 19).replace('T', ' ');
+          var bodyHtml = escapeHtml(bodyText);
+          return '<div class="mail-version-entry">' +
+            '<div class="version-source">Version ' + (versions.length - idx) + ' — ' + escapeHtml(sourceLabel) + '</div>' +
+            '<div class="version-date">' + escapeHtml(dateStr) + '</div>' +
+            '<div class="version-body-preview">' + bodyHtml + '</div>' +
+            '<button type="button" onclick="applyVersionBody(' + idx + ')" style="margin-top:6px; padding:4px 10px; background:var(--accent); border:none; color:#fff; border-radius:4px; font-size:0.78rem; cursor:pointer;">Appliquer</button>' +
+            '</div>';
+        }).join('');
+        window._loadedVersions = versions;
+      } catch (e) {
+        listEl.innerHTML = '<span style="color:var(--error);">Erreur : ' + (e.message || e) + '</span>';
+      }
+    }
+
+    window._loadedVersions = [];
+    function applyVersionBody(idx) {
+      var versions = window._loadedVersions || [];
+      if (idx < 0 || idx >= versions.length) return;
+      var bodyEl = document.getElementById('mailBody');
+      if (!bodyEl) return;
+      bodyEl.value = cleanSuggestionText(versions[idx].body || '');
+      syncMailBodyToEditor(bodyEl.value);
+    }
+
+    var lastMailSuggestions = [];
+    var currentMailSuggestionPage = 0;
+
+    function goToMailSuggestionPage(idx) {
+      if (!Array.isArray(lastMailSuggestions) || lastMailSuggestions.length === 0) return;
+      currentMailSuggestionPage = Math.max(0, Math.min(idx, lastMailSuggestions.length - 1));
+      renderMailSuggestionPage();
+    }
+
+    function renderMailSuggestionPage() {
+      var container = document.getElementById('mailSuggestionsContainer');
+      var paginationEl = document.getElementById('mailSuggestionsPagination');
+      if (!container || !paginationEl) return;
+      container.innerHTML = '';
+      if (!Array.isArray(lastMailSuggestions) || lastMailSuggestions.length === 0) {
+        paginationEl.style.display = 'none';
+        return;
+      }
+      var s = lastMailSuggestions[currentMailSuggestionPage];
+      var block = document.createElement('div');
+      block.className = 'mail-suggestion-item';
+      var title = document.createElement('div');
+      title.className = 'version-title';
+      title.textContent = 'Version ' + (currentMailSuggestionPage + 1) + ' / ' + lastMailSuggestions.length;
+      var preview = document.createElement('div');
+      preview.className = 'version-text';
+      preview.textContent = (s || '');
+      var btnApply = document.createElement('button');
+      btnApply.type = 'button';
+      btnApply.textContent = 'Copier dans le corps';
+      btnApply.onclick = (function(t) { return function() { applyMailSuggestionVersion(t); }; })(s || '');
+      block.appendChild(title);
+      block.appendChild(preview);
+      block.appendChild(btnApply);
+      container.appendChild(block);
+
+      paginationEl.innerHTML = '';
+      var btnPrev = document.createElement('button');
+      btnPrev.type = 'button';
+      btnPrev.textContent = '‹ Précédent';
+      btnPrev.disabled = currentMailSuggestionPage === 0;
+      btnPrev.onclick = function() { goToMailSuggestionPage(currentMailSuggestionPage - 1); };
+      paginationEl.appendChild(btnPrev);
+      var dotsWrap = document.createElement('div');
+      dotsWrap.className = 'page-dots';
+      for (var i = 0; i < lastMailSuggestions.length; i++) {
+        (function(idx) {
+          var dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'page-dot' + (idx === currentMailSuggestionPage ? ' active' : '');
+          dot.title = 'Version ' + (idx + 1);
+          dot.onclick = function() { goToMailSuggestionPage(idx); };
+          dotsWrap.appendChild(dot);
+        })(i);
+      }
+      paginationEl.appendChild(dotsWrap);
+      var btnNext = document.createElement('button');
+      btnNext.type = 'button';
+      btnNext.textContent = 'Suivant ›';
+      btnNext.disabled = currentMailSuggestionPage === lastMailSuggestions.length - 1;
+      btnNext.onclick = function() { goToMailSuggestionPage(currentMailSuggestionPage + 1); };
+      paginationEl.appendChild(btnNext);
+      paginationEl.style.display = 'flex';
+    }
+
+    function applyMailSuggestionVersion(text) {
+      var bodyEl = document.getElementById('mailBody');
+      if (!bodyEl) return;
+      bodyEl.value = (text || '').trim();
+      syncMailBodyToEditor(bodyEl.value);
+      var resultEl = document.getElementById('mailSuggestResult');
+      if (resultEl) resultEl.value = 'Version appliquée au corps du mail.';
+    }
+
+    function copySuggestionToBody() {
+      var resultEl = document.getElementById('mailSuggestResult');
+      var bodyEl = document.getElementById('mailBody');
+      if (resultEl && bodyEl && resultEl.value) {
+        bodyEl.value = resultEl.value;
+        syncMailBodyToEditor(resultEl.value);
+      }
+    }
+
+    async function suggestMail() {
+      if (!userId()) {
+        var resultEl = document.getElementById('mailSuggestResult');
+        if (resultEl) resultEl.value = 'Erreur : renseignez le User ID en haut (header X-User-Id requis).';
+        var w = document.getElementById('mailSuggestionsWrapper');
+        if (w) w.style.display = 'none';
+        return;
+      }
+      var resultEl = document.getElementById('mailSuggestResult');
+      var container = document.getElementById('mailSuggestionsContainer');
+      var btn = document.getElementById('btnSuggestMail');
+      if (resultEl) resultEl.value = 'Suggestion en cours…';
+      var wrapper = document.getElementById('mailSuggestionsWrapper');
+      if (wrapper) wrapper.style.display = 'none';
+      if (container) container.innerHTML = '';
+      if (btn) btn.disabled = true;
+      try {
+        var payload = {
+          to: (document.getElementById('mailTo') && document.getElementById('mailTo').value) ? document.getElementById('mailTo').value.trim() : null,
+          subject: (document.getElementById('mailSubject') && document.getElementById('mailSubject').value) ? document.getElementById('mailSubject').value.trim() : null,
+          current_body: (document.getElementById('mailBody') && document.getElementById('mailBody').value) ? document.getElementById('mailBody').value.trim() : null,
+          tonalite: (document.getElementById('mailSuggestTonalite') && document.getElementById('mailSuggestTonalite').value) ? document.getElementById('mailSuggestTonalite').value : 'style_utilisateur',
+          longueur: (document.getElementById('mailSuggestLongueur') && document.getElementById('mailSuggestLongueur').value) ? document.getElementById('mailSuggestLongueur').value : null,
+          message_id: getCurrentMessageId()
+        };
+        var r = await fetch(base() + '/api/mail/suggest', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify(payload)
+        });
+        var data = await r.json();
+        if (!r.ok) {
+          if (resultEl) resultEl.value = 'Erreur : ' + (data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.status);
+          return;
+        }
+        var suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+        if (suggestions.length === 0) {
+          if (resultEl) resultEl.value = '(Aucune suggestion retournée.)';
+          return;
+        }
+        if (resultEl) resultEl.value = suggestions.length + ' version(s) disponible(s). Parcourez avec les flèches.';
+        lastMailSuggestions = suggestions.map(function(s) { return cleanSuggestionText(s); });
+        currentMailSuggestionPage = 0;
+        if (document.getElementById('mailSuggestionsWrapper')) document.getElementById('mailSuggestionsWrapper').style.display = 'block';
+        renderMailSuggestionPage();
+        loadMailVersions();
+      } catch (e) {
+        if (resultEl) resultEl.value = 'Erreur : ' + (e.message || e);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function hideAllAutocompleteLists() {
+      ['Nom', 'Prenom', 'Adresse', 'Email', 'Telephone', 'Fonction', 'Entreprise'].forEach(function(suffix) {
+        var el = document.getElementById('acList' + suffix);
+        if (el) el.style.display = 'none';
+      });
+    }
+
+    function fillDetailFormFromContact(contact) {
+      if (!contact) return;
+      document.getElementById('detailNom').value = contact.nom || '';
+      document.getElementById('detailPrenom').value = contact.prenom || '';
+      document.getElementById('detailAdresse').value = contact.adresse || '';
+      document.getElementById('detailEmail').value = contact.email || '';
+      document.getElementById('detailTelephone').value = contact.telephone || '';
+      document.getElementById('detailFonction').value = contact.fonction || '';
+      document.getElementById('detailEntreprise').value = contact.entreprise || '';
+      hideAllAutocompleteLists();
+    }
+
+    function getContactsForAutocomplete() {
+      var list = Array.isArray(allContactsCache) ? allContactsCache : [];
+      if (list.length > 0) return list;
+      var fromConv = contactsCache[currentMailIdx];
+      return Array.isArray(fromConv) ? fromConv : [];
+    }
+
+    function suggestContacts(fieldKey, value) {
+      var source = getContactsForAutocomplete();
+      if (source.length === 0) return [];
+      var v = (value || '').trim().toLowerCase();
+      if (!v) return [];
+      return source.filter(function(c) {
+        var raw = c[fieldKey];
+        if (raw == null || raw === '') return false;
+        return String(raw).toLowerCase().indexOf(v) >= 0;
+      });
+    }
+
+    function bindDetailAutocomplete(inputId, listId, fieldKey) {
+      var input = document.getElementById(inputId);
+      var listEl = document.getElementById(listId);
+      if (!input || !listEl) return;
+      input.addEventListener('input', function() {
+        var suggestions = suggestContacts(fieldKey, input.value);
+        listEl.innerHTML = '';
+        if (suggestions.length === 0) {
+          listEl.style.display = 'none';
+          return;
+        }
+        suggestions.forEach(function(c) {
+          var label = c[fieldKey] || '';
+          if (fieldKey === 'nom' && (c.prenom || c.nom)) label = [c.prenom, c.nom].filter(Boolean).join(' ');
+          else if (fieldKey === 'prenom' && (c.prenom || c.nom)) label = [c.prenom, c.nom].filter(Boolean).join(' ');
+          var item = document.createElement('div');
+          item.className = 'autocomplete-item';
+          item.textContent = label;
+          item.addEventListener('mousedown', function(e) {
+            e.preventDefault();
+            fillDetailFormFromContact(c);
+          });
+          listEl.appendChild(item);
+        });
+        listEl.style.display = 'block';
+      });
+      input.addEventListener('blur', function() {
+        setTimeout(function() { listEl.style.display = 'none'; }, 200);
+      });
+      input.addEventListener('focus', function() {
+        if (input.value.trim().length > 0) {
+          var suggestions = suggestContacts(fieldKey, input.value);
+          if (suggestions.length > 0) {
+            listEl.innerHTML = '';
+            suggestions.forEach(function(c) {
+              var label = c[fieldKey] || '';
+              if (fieldKey === 'nom' && (c.prenom || c.nom)) label = [c.prenom, c.nom].filter(Boolean).join(' ');
+              else if (fieldKey === 'prenom' && (c.prenom || c.nom)) label = [c.prenom, c.nom].filter(Boolean).join(' ');
+              var item = document.createElement('div');
+              item.className = 'autocomplete-item';
+              item.textContent = label;
+              item.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                fillDetailFormFromContact(c);
+              });
+              listEl.appendChild(item);
+            });
+            listEl.style.display = 'block';
+          }
+        }
+      });
+    }
+
+    function showSearchResults(data, isError) {
+      var el = document.getElementById('searchResults');
+      el.classList.remove('empty', 'error');
+      if (isError) {
+        el.classList.add('error');
+        el.innerHTML = '<div class="search-result-item">' + escapeHtml(typeof data === 'string' ? data : JSON.stringify(data)) + '</div>';
+        return;
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        el.classList.add('empty');
+        el.innerHTML = 'Aucun résultat.';
+        return;
+      }
+      el.innerHTML = data.map(function(r) {
+        var content = (r.content || '').slice(0, 200);
+        if ((r.content || '').length > 200) content += '…';
+        var meta = r.metadata && typeof r.metadata === 'object' ? JSON.stringify(r.metadata) : '';
+        return '<div class="search-result-item"><div class="content">' + escapeHtml(content) + '</div><div class="meta">' + escapeHtml(meta) + '</div></div>';
+      }).join('');
+    }
+
+    async function indexCurrentMail() {
+      if (!userId()) { out('outIndex', 'Erreur: renseignez User ID (header X-User-Id requis).', true); return; }
+      var conv = MOCK_MAILS[currentMailIdx];
+      var text = getFullTextForMail(conv);
+      var sourceId = 'mock_mail_' + currentMailIdx + '_' + (conv.subject || '').replace(/\s+/g, '_').slice(0, 40);
+      var meta = { source: 'mock_mail', subject: conv.subject, listFrom: conv.listFrom, source_id: sourceId };
+      try {
+        var r = await fetch(base() + '/api/vector/index', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ text: text, metadata: meta })
+        });
+        var data = await r.json();
+        out('outIndex', data, !r.ok);
+        if (r.ok) {
+          if (data.status === 'already_indexed') {
+            out('outIndex', (data && data.status ? data : { status: 'already_indexed' }), false);
+          } else if (!isDuplicateConversation(text)) {
+            conversations.push({ text: text, meta: meta });
+            renderConvList();
+          }
+        }
+      } catch (e) { out('outIndex', 'Erreur: ' + (e.message || e), true); }
+    }
+
+    async function addConversation() {
+      if (!userId()) { out('outIndex', 'Erreur: renseignez User ID (header X-User-Id requis).', true); return; }
+      var text = document.getElementById('indexText').value;
+      var meta = {};
+      try { meta = JSON.parse(document.getElementById('indexMeta').value || '{}'); } catch (_) {}
+      if (!meta.source_id && text) meta.source_id = 'manual_' + Date.now();
+      try {
+        var r = await fetch(base() + '/api/vector/index', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ text: text, metadata: meta })
+        });
+        var data = await r.json();
+        out('outIndex', data, !r.ok);
+        if (r.ok) {
+          if (data.status === 'already_indexed') {
+            out('outIndex', data, false);
+          } else {
+            if (!isDuplicateConversation(text)) {
+              conversations.push({ text: text, meta: meta });
+              renderConvList();
+            }
+            document.getElementById('indexText').value = '';
+          }
+        }
+      } catch (e) { out('outIndex', 'Erreur: ' + (e.message || e), true); }
+    }
+
+    async function _doProcessAttachment(fileObj, metaStr, outId) {
+      if (!userId()) { out(outId, 'Erreur: renseignez User ID (header X-User-Id requis).', true); return null; }
+      var form = new FormData();
+      form.append('file', fileObj);
+      form.append('metadata', metaStr || '{}');
+      try {
+        var r = await fetch(base() + '/api/attachments/process', {
+          method: 'POST',
+          headers: { 'X-User-Id': userId() },
+          body: form
+        });
+        var data = await r.json();
+        out(outId, data, !r.ok);
+        if (r.ok) {
+          // Enregistrer la PJ dans la map conversation
+          var meta = {};
+          try { meta = JSON.parse(metaStr || '{}'); } catch(_) {}
+          var mailId = meta.mail_id || getCurrentMailId();
+          if (mailId) {
+            if (!convAttachmentsMap[mailId]) convAttachmentsMap[mailId] = [];
+            // Éviter les doublons par filename
+            var existing = convAttachmentsMap[mailId].findIndex(function(p) { return p.filename === data.filename; });
+            var entry = { filename: data.filename, indexed: !!(data.indexed || data.already_indexed), already_indexed: !!data.already_indexed, extracted_text: data.extracted_text || '' };
+            if (existing >= 0) convAttachmentsMap[mailId][existing] = entry;
+            else convAttachmentsMap[mailId].push(entry);
+            renderConvPJList();
+          }
+          if (data.indexed || data.already_indexed) {
+            if (data.extracted_text && !isDuplicateConversation(data.extracted_text)) {
+              conversations.push({ text: data.extracted_text, meta: { filename: data.filename, mail_id: mailId } });
+              renderConvList();
+            }
+          }
+        }
+        return data;
+      } catch (e) { out(outId, 'Erreur: ' + (e.message || e), true); return null; }
+    }
+
+    async function processAttachment() {
+      var fileInput = document.getElementById('attachmentFile');
+      if (!fileInput.files || !fileInput.files[0]) {
+        out('outAttach', 'Choisissez un fichier (PDF, image, TXT, CSV…).', false);
+        return;
+      }
+      // S'assurer que le mail_id est bien dans les métadonnées
+      var metaStr = document.getElementById('attachMeta').value || '{}';
+      var meta = {};
+      try { meta = JSON.parse(metaStr); } catch(_) {}
+      if (!meta.mail_id) {
+        meta.mail_id = getCurrentMailId();
+        document.getElementById('attachMeta').value = JSON.stringify(meta);
+      }
+      await _doProcessAttachment(fileInput.files[0], JSON.stringify(meta), 'outAttach');
+    }
+
+    function triggerAttachPJ() {
+      document.getElementById('quickAttachFile').click();
+    }
+
+    async function processQuickAttach() {
+      var fileInput = document.getElementById('quickAttachFile');
+      if (!fileInput.files || !fileInput.files[0]) return;
+      var mailId = getCurrentMailId();
+      var conv = MOCK_MAILS[currentMailIdx];
+      var meta = { mail_id: mailId, subject: conv ? conv.subject : '' };
+      var result = await _doProcessAttachment(fileInput.files[0], JSON.stringify(meta), 'outAttach');
+      fileInput.value = '';
+      if (result && (result.indexed || result.already_indexed)) {
+        // Feedback visuel dans le thread
+        var bar = document.getElementById('convAttachmentsBar');
+        if (bar) bar.style.background = 'rgba(59,130,246,0.08)';
+        setTimeout(function() { if (bar) bar.style.background = ''; }, 1500);
+      }
+    }
+
+    async function doSearch() {
+      if (!userId()) {
+        showSearchResults('Erreur: renseignez User ID (header X-User-Id requis).', true);
+        return;
+      }
+      var query = document.getElementById('globalSearch').value.trim();
+      var limit = 5;
+      var el = document.getElementById('searchResults');
+      if (!query) {
+        el.classList.add('empty');
+        el.innerHTML = 'Saisissez une requête.';
+        el.classList.remove('error');
+        return;
+      }
+      try {
+        var r = await fetch(base() + '/api/vector/search', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ query: query, limit: limit })
+        });
+        var data = await r.json();
+        if (!r.ok) showSearchResults(data.detail || data, true);
+        else showSearchResults(data, false);
+      } catch (e) { showSearchResults('Erreur: ' + (e.message || e), true); }
+    }
+
+    async function applyCorrection() {
+      var bodyEl = document.getElementById('mailBody');
+      if (!bodyEl) return;
+      var text = (bodyEl.value || '').trim();
+      if (!text) {
+        out('outCorrection', 'Saisissez du texte dans le corps du mail pour appliquer la correction.', false);
+        return;
+      }
+      out('outCorrection', 'Correction en cours…', false);
+      try {
+        var r = await fetch(base() + '/api/linguistic-correction', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text })
+        });
+        var data = await r.json();
+        if (!r.ok) {
+          out('outCorrection', 'Erreur : ' + (data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.status), true);
+          return;
+        }
+        var corrected = (data.corrected_text != null ? data.corrected_text : data.correctedText || '').trim() || text;
+        bodyEl.value = corrected;
+        syncMailBodyToEditor(corrected);
+        out('outCorrection', 'Correction appliquée.', false);
+      } catch (e) {
+        out('outCorrection', 'Erreur : ' + (e.message || e), true);
+      }
+    }
+
+    var lastSelectionInEditor = '';
+    function updateSelectionInEditor() {
+      var ed = document.getElementById('mailBodyEditor');
+      if (!ed) return;
+      var sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      var range = sel.getRangeAt(0);
+      if (ed.contains(range.commonAncestorContainer)) {
+        lastSelectionInEditor = (sel.toString() || '').trim();
+      }
+    }
+    document.addEventListener('selectionchange', function() { updateSelectionInEditor(); });
+
+    async function applySelectiveRegeneration() {
+      var outEl = document.getElementById('outSelectiveRegen');
+      var bodyEl = document.getElementById('mailBody');
+      if (!bodyEl) return;
+      syncMailBodyFromEditor();
+      var fullText = (bodyEl.value || '').trim();
+      var selectedText = lastSelectionInEditor || (window.getSelection() && window.getSelection().toString ? window.getSelection().toString() : '').trim();
+      var instructionEl = document.getElementById('selectiveRegenInstruction');
+      var instruction = (instructionEl && instructionEl.value) ? instructionEl.value.trim() : '';
+      if (!fullText) {
+        out('outSelectiveRegen', 'Saisissez du texte dans le corps du mail.', true);
+        return;
+      }
+      if (!selectedText) {
+        out('outSelectiveRegen', 'Sélectionnez une partie du texte dans l\'éditeur ci-dessus.', true);
+        return;
+      }
+      if (!instruction) {
+        out('outSelectiveRegen', 'Indiquez une instruction (ex. rends plus formel, raccourcis).', true);
+        return;
+      }
+      out('outSelectiveRegen', 'Régénération en cours…', false);
+      try {
+        var r = await fetch(base() + '/api/mail/regenerate-selection', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ full_text: fullText, selected_text: selectedText, instruction: instruction, message_id: getCurrentMessageId() })
+        });
+        var data = await r.json();
+        if (!r.ok) {
+          out('outSelectiveRegen', 'Erreur : ' + (data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.status), true);
+          return;
+        }
+        var revised = (data.revised_text != null ? data.revised_text : data.revisedText || '').trim() || fullText;
+        bodyEl.value = revised;
+        syncMailBodyToEditor(revised);
+        out('outSelectiveRegen', 'Régénération appliquée.', false);
+        loadMailVersions();
+      } catch (e) {
+        out('outSelectiveRegen', 'Erreur : ' + (e.message || e), true);
+      }
+    }
+
+    document.getElementById('globalSearch').addEventListener('keydown', function(e) { if (e.key === 'Enter') doSearch(); });
+
+    [['detailNom', 'acListNom', 'nom'], ['detailPrenom', 'acListPrenom', 'prenom'], ['detailAdresse', 'acListAdresse', 'adresse'], ['detailEmail', 'acListEmail', 'email'], ['detailTelephone', 'acListTelephone', 'telephone'], ['detailFonction', 'acListFonction', 'fonction'], ['detailEntreprise', 'acListEntreprise', 'entreprise']].forEach(function(a) {
+      bindDetailAutocomplete(a[0], a[1], a[2]);
+    });
+
+    renderEmailList();
+    setOpenMail(0);
+  </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Framework principal
+fastapi==0.109.2
+uvicorn[standard]==0.27.0
+
+# Validation des données
+pydantic==2.6.4
+pydantic-settings==2.2.1
+
+# AI & Vector Indexing
+faiss-cpu
+langchain>=0.1.0
+langchain-community
+langchain-mistralai
+langchain-openai
+mistralai
+groq
+python-dotenv
+
+# Document Processing & OCR
+pypdf
+pytesseract
+pdf2image
+Pillow
+python-multipart
+httpx>=0.25.0
+

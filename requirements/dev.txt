@@ -1,0 +1,30 @@
+-r base.txt  # Hérite de base.txt
+
+# Testing
+pytest==8.1.1
+pytest-asyncio==0.23.5
+
+
+# Linting & Formatting
+black==24.3.0
+flake8==7.0.0
+isort==5.13.2
+mypy==1.9.0
+
+
+# Debugging
+ipython==8.22.2
+
+
+
+
+
+
+# Mistral AI
+
+
+httpx==0.25.2
+
+
+#GROQ
+groq
